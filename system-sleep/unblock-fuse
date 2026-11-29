@@ -118,6 +118,9 @@ case "$1" in
   remount)
     # Runs as a transient unit, so it outlives the sleep hook. Wait for the thaw
     # before touching the user manager; without this the restart fails instantly.
+    # A poll, though FreezerState changes come as D-Bus PropertiesChanged
+    # signals: this runs rarely, once, for seconds, and waiting on the signal
+    # race-free in sh (subscribe before the first read) costs more than it saves.
     i=0
     while
       state=$(systemctl show user.slice -p FreezerState --value 2>/dev/null)
