@@ -39,7 +39,7 @@ Off-machine backup remains deferred.
 | 22. Bounded Vifm image previews | Investigation only | Measure decoder costs, then choose a preview policy |
 | 23. Timed notification snoozing | Investigation only | Explore Mako modes and transient timers; preserve critical alerts |
 | 24. Claude release cleanup | Investigation only | Establish active-session risks and choose a retention policy |
-| 25. Consistent battery reporting in batt | Planned | Align estimates and state labels with the status menu |
+| 25. Consistent battery reporting in batt | Planned; battery health added 2026-11-27 | Align estimates and state labels with the status menu, show battery health, and run the recalibration test |
 | 26. sysup upgrade lifecycle | Investigation only | Test dependency replacement, partial failures and recovery reporting |
 | 27. ptipython in the venv, with preloads | Open 2026-10-27; after Herdr Milestone 0 | Pick the venv, measure startup, then install |
 | 28. sysup restart and reboot notice | Planned 2026-11-07 | Build a read-only end-of-run notice; two rclone mounts already run a replaced binary |
@@ -47,6 +47,15 @@ Off-machine backup remains deferred.
 | 30. Clipboard picker overwrites the clipboard on Esc | Found 2026-11-07; user reports it has happened | Reproduce, then copy only when a selection was made |
 | 31. lazygit diff pane in foot's light theme | Found 2026-11-12; not checked live | Drop `--dark` and look; pass the theme in if delta cannot detect it |
 | 32. sysup new-dependency report | Requested 2026-11-15 | Plan a read-only list of packages an update newly pulled in |
+| 33. Return to the sender's window | Opened 2026-11-19. Follow-up to [issue #2](https://github.com/FarhadManiCodes/dotfiles/issues/2) | Identify where the sender gets the Niri window ID |
+| 34. Locked screen after a media key or resume | Opened 2026-11-20; resume check added 2026-11-24 | Press a locked-screen media key once the panel is dark, then suspend with the panel off; see whether it blanks again and lights on resume |
+| 35. Ly waits 2 s for iwd at boot | Opened 2026-11-24 | Audit what the iwd `sleep 2` and `nowait.conf` are for, then decide; no change before that |
+| 36. Stale mate-polkit startup entry | Opened 2026-11-25 | Remove the missing executable from Niri startup and update the related docs |
+| 37. Battery drain during sleep | Opened 2026-11-27 as an open discussion; nothing decided | Check whether it is worth measuring, then discuss |
+| 38. Panel self refresh is turned off | Opened 2026-11-27; nothing decided | Find why `amdgpu.dcdebugmask=0x10` is set, check panel support and measure idle draw; no change before that |
+| 39. Packages from outside the repos | Opened 2026-11-27; low priority, nothing decided | Check whether `config-drift` or `sysup` should report an unexpected one |
+| 40. Standalone pacman check sees only the last transaction | Opened 2026-11-27; nothing decided | Choose how far back a standalone `config-drift` run looks, then test it |
+| 41. Pre-transaction hook output is misplaced | Opened 2026-11-27; nothing decided | Start each transaction block where pacman starts it, then test with the snapshot hook |
 
 ## 1. Off-machine backup
 
@@ -380,6 +389,8 @@ path is chosen, with no heavy dependency pulled in.
 
 **Known fixed sleep (found 2026-11-07, Omarchy review of `573b518be..9044b7e8e`):** `tests/test_sysup_ctrl_c.py:207` sleeps 0.3 s and then asserts the sleep inhibitor exited. On a busy machine the process can take longer, so the test fails with nothing wrong, the same class as `d5b32d24d`. It has not flaked yet. Wait for the process to exit with a generous upper bound instead.
 
+**Startup and reload readiness (Omarchy review, 2026-11-26):** [Omarchy commit `522d47afe`](https://github.com/basecamp/omarchy/commit/522d47afee83cefd46485146a853c1f867f57d31) fixed a smoke test that proceeded when an old plugin disappeared, before the full reload had recreated the widgets. The test now waits for a recreated widget whose marker confirms the reload completed, retries panel opening on a missing IPC target, and reports the log if the shell exits. During the audit, check that each bounded wait observes the state the next assertion needs. For startup and reload, look for a signal from the new instance or the operation it must serve. Report early exits and timeouts with the last observed state or relevant log. No equivalent local reload race was confirmed.
+
 **Standing test rules (added 2026-11-07, from the Omarchy review of `573b518be..9044b7e8e`):** `AGENTS.md`, `CLAUDE.md`, `docs/`, `skills/` and `.agents/` hold no rules for when a test earns its place; the Validation section covers only how to run tests. Omarchy's `AGENTS.md` ("When to add a test") has them. As part of this audit, decide which fit this repo and propose them as a short `AGENTS.md` section, adapted rather than copied: name the breakage a test would catch before writing it; a test must fail without the change it guards, for the right reason; do not test a stub the test itself supplies; do not restate the implementation or add change-detectors (snapshots of large output, exact counts); extend the area's existing test file; keep the test in proportion to the change. Also Omarchy's run discipline for agents: write a run's whole output to a log file and read it from there rather than piping it through `grep`, `head` or `tail`, and rerun only after changing something the test covers. The audit's findings (dead assertions, stubs that supply the behavior under test) are the evidence for which rules are worth the lines.
 
 **Tests out of proportion to their code (found 2026-11-11, Herdr Milestone 0.5):** how it came up: the plan asked to extend `test_search_and_formatter_are_mirrored` so the two copies of the pickers (`bash/vifm-pick` and the zsh functions) cannot drift in `fbook`'s `fd` command, `fdata`'s extension list and opening an EPUB. The test written for that, comparing what both copies do, came to about 30 lines plus a change to the fake fzf, to guard a handful of lines anyone can check by eye, so the user dropped it before its commit; each file's "MIRRORS" comment stays the guard. Measuring every test file against the code it tests showed the same pattern elsewhere. Test lines per line of the code tested: `test_cliphist_store_guard.py` 357 for a 55-line script (17 tests, several on the same size-limit edge), `test_niri_session_isolated.py` 461 for 113, `test_pdf_meta.py` 156 for 43, `test_powermenu.py` 243 for 87, `test_herdr_cargo.py` 618 for 226 (plus part of `test_sysup_ctrl_c.py`), the two `test_media_menu*.py` 558 for 236, `test_git_hooks.py` 1663 for about 780, the six `test_sysup_*.py` about 1,500 for about 1,000. `test_vifm_pick_rgbook.py` is about 1:1 but carries a 47-line fake fzf. Aim for well under 100 lines where the code is small: group overlapping tests, keep one per real failure, and show the user which go before editing. A line count is a pointer, not a verdict.
@@ -465,6 +476,8 @@ path is chosen, with no heavy dependency pulled in.
 **Implementation hints:** inspect the current status-menu and power-notify behavior before choosing shared logic or a small helper adjustment. Distinguish charging, discharging, full, not charging and unknown states; do not infer charging merely from absence of discharge. Suppress remaining-time estimates for missing, zero or unsettled draw, and retain an explicit unavailable/calculating indication where useful. If adding a charging estimate, target the configured charge limit rather than assuming 100%. Preserve the existing sensor dashboard and introduce no daemon or polling.
 
 **Acceptance criteria:** use isolated readings to check ordinary discharge, tiny/zero draw, charging to a configured limit, full/not-charging states and missing readings. Estimates remain finite and meaningful; labels reflect the reported state; unavailable readings do not become plausible zero values. Run focused Zsh checks and verify normal terminal output before considering the change complete. This TODO authorizes no implementation yet.
+
+**Added 2026-11-27: battery health in `batt`.** Show what a full charge holds against the design capacity (`BAT0/energy_full` over `BAT0/energy_full_design`); a missing or zero reading must not become a plausible figure. The charge thresholds (75–81%) are not part of this number. Readings so far, with 86 Wh design capacity: 75.83 Wh (88.2%) in session logs of 2026-09-29 to 10-01, and 69.78 Wh (81.1%, 252 cycles) live on 2026-11-27. Two readings cannot tell gauge drift from wear. **Test, not run:** with the charger connected and work saved, `sudo tlp recalibrate BAT0`, let it charge to 100% without unplugging, run `sudo tlp setcharge` to restore the thresholds, then read `energy_full` again. Watch whether idle suspend or the low-battery alarm triggers during the forced discharge. Source of the idea: Omarchy [`f7bdd8378`](https://github.com/basecamp/omarchy/commit/f7bdd8378e5e14463e4c5587e747feede409489c).
 
 ## 26. Investigate sysup dependencies across upgrades and partial failures
 
@@ -607,3 +620,113 @@ and removes again are left out. Report only; never remove anything.
 short after a large update.
 
 **Scope:** planning only; this TODO does not change `sysup`.
+
+## 33. Return to the window that sent a notification
+
+**Opened 2026-11-19.** Start with an opt-in Mako action for notifications sent from Foot. Herdr pane routing is a follow-up once the sender can supply a pane ID. [Dotfiles issue #2](https://github.com/FarhadManiCodes/dotfiles/issues/2)
+
+**Related work.** [Item 20](#20-open-external-links-in-a-predictable-browser-window-and-bring-it-into-view) investigates focusing the browser window that received a link. [Actionable media download notifications](#investigate-actionable-notifications-for-completed-media-downloads) explores Mako actions for opening the completed file or showing it in its folder.
+
+**Omarchy finding:** Searching for `fantasi` matched any Hyprland window class or title containing that word, so a window that merely mentioned Fantasi could receive focus. The agents panel now passes the anchored pattern `^fantasi$` to `bin/omarchy-launch-or-focus`. The helper focuses the address of the first matching window or launches the app if none matches. Two windows with the same class or title can still match. [Omarchy commit `0558c72c4`](https://github.com/basecamp/omarchy/commit/0558c72c416fd08f3daa06bf6a6c21b27f1543a5)
+
+**Local approach to investigate:** Identify the originating Niri window when the notification is sent, then carry its window ID into the action. Check where the sender can reliably get that ID, including when another window already has focus. If the window is closed or the compositor session has changed, leave focus where it is. Use the existing Mako action path without adding a persistent service.
+
+**Acceptance criteria:** With two Foot windows sharing an app ID and title on different workspaces, a notification sent from either window returns to that window even if focus has since moved. With the sender closed, clicking leaves focus where it is.
+
+## 34. Check the panel blanks again after a media key on the lock screen
+
+**Opened 2026-11-20.** The volume, mic, brightness and play keys carry `allow-when-locked=true` in `niri/config.kdl`, so they work on the lock screen and wake a dark panel. Whether the panel then goes dark again is unverified.
+
+**Omarchy finding:** On Hyprland a bound key wakes the panel but never reaches the lock surface, so the blank timer is not re-armed and the lock screen stays lit until unlock or suspend. They now watch idle state while locked and blank again after the usual quiet period. [Omarchy commit `3869d6652`](https://github.com/basecamp/omarchy/commit/3869d6652)
+
+**Local expectation:** `systemd/user/swayidle.service` dims at 290 s, locks at 300 s, powers the monitors off at 305 s and suspends at 900 s on battery. swayidle reads niri's idle notifications, which I expect niri sends for any input, bound keys included, so the timers should re-arm and the panel should blank again. That is not confirmed, and `niri msg` actions probably do not count as input, so it needs a real key press.
+
+**Check:** Lock the screen, wait for the panel to go dark, press volume-up, and see whether it goes dark again about 5 minutes later.
+
+**If it stays lit:** Find out whether niri reports activity for bound keys before touching the idle timers.
+
+**Second check, added 2026-11-24:** the same lock-screen area after a suspend. The monitors power off at 305 s and the machine suspends at 900 s on battery or when the lid closes, so it can suspend with the panel already off. Whether niri lights the panel on resume, or only on the first key press, is unknown. Omarchy's Hyprland did not light it, and the panel stayed dark after the lid opened. [Omarchy commit `eb7cfd015`](https://github.com/basecamp/omarchy/commit/eb7cfd015) lights the screen on a resume that finds it blanked. To test, lock the screen, wait about 5 minutes until the panel is dark, then run `systemctl suspend` or close the lid, open it, and see whether the panel lights without a key press. If it needs a key press, the cost is one key press, so decide whether it is worth a `power-on-monitors` call from the resume path.
+
+**Acceptance criteria:** After a locked-screen media key, the panel goes dark again within the usual quiet period, or the cause is recorded and fixed. After a resume that found the panel off, the panel lights without a key press, or the key press is accepted as the cost.
+
+## 35. Audit why Ly waits 2 s for iwd at boot
+
+**Opened 2026-11-24.** Audit first; change nothing until the findings are read.
+
+**What is measured:** `systemd-analyze critical-chain ly@tty2.service` shows Ly starting at 3.655 s after `systemd-user-sessions.service`, which waits on `network.target`, which waits on `iwd.service`. iwd takes 2.1 s to start (2.16, 2.16, 2.16 and 2.11 s over the last four boots, 2.110 s this boot). Almost all of that is `ExecStartPre=/usr/bin/sleep 2` in `/etc/systemd/system/iwd.service.d/override.conf`. The whole boot is 21.8 s, of which firmware is 10.4 s and the initrd 3.2 s, so the best case is a login prompt about 2 s sooner.
+
+**What the history says:** Nothing records why the sleep exists. Both drop-ins first appear in commit `983febf` (2026-09-04), which only began tracking files that already existed in `/etc`; the tracked and live copies are identical. `override.conf` calls the sleep "a 2-second buffer to let the hardware wake up". The same week `fix-wifi.sh` (`d0de7f9`) was removed because the ath11k resume bug it worked around was fixed in the kernel, so the sleep may be from the same era of QCNFA765 trouble and may be obsolete too. This is a guess; no commit says so.
+
+**A second problem:** `etc/README.md` says `nowait.conf` clears iwd's packaged `Before=`. It does not: `systemctl show iwd.service -p Before` still lists `network.target`, so iwd still holds up the target and Ly. A drop-in cannot clear ordering, so either the file does nothing and should go, or it needs a different mechanism.
+
+**Audit steps:**
+- Read the journal and the iwd and ath11k messages on a boot with the sleep removed for one test, to see whether iwd fails or the interface is late without it. `Restart=on-failure` already covers a failed start.
+- Check what `After=dbus-broker.service`, `Before=` and `Wants=` in `nowait.conf` do on the live system, using `systemctl show iwd.service`, and whether any of it has an effect.
+- Compare the options by what each saves and what it risks: drop the sleep; stop Ly waiting for the network by replacing `systemd-user-sessions.service` whole; or leave it. A full-unit replacement does not follow later systemd package changes.
+- Several boots with wifi checked each time before choosing, since the original fault was intermittent.
+
+**Acceptance criteria:** The reason for the sleep is known or recorded as unknown. The README matches what `nowait.conf` does. Any change is measured against `systemd-analyze` over several boots, with wifi up on each.
+
+## 36. Remove the stale mate-polkit startup entry
+
+**Opened 2026-11-25.** The read-only Omarchy review confirmed that live `niri/config.kdl` still tries to launch `/usr/lib/mate-polkit/polkit-mate-authentication-agent-1`. The executable and package are absent, as expected after the September 18 removal recorded in [revisit.md](revisit.md). The Arch `polkit` package is installed and `polkit.service` is active.
+
+**Scope.** Remove the obsolete startup line and the matching dependency entry in `niri/README.md`. Update item 28 so its planned `sysup` restart report does not assume a graphical agent starts at login. Keep `polkit` and the existing terminal authorization paths. Once done, update the "Nothing else to clean up" line in revisit.md's mate-polkit entry.
+
+**Acceptance criteria.** The Niri config validates, and a normal login no longer attempts to spawn the missing executable. The README and restart plan describe the actual startup helpers.
+
+## 37. Discuss whether to measure battery drain during sleep
+
+**Opened 2026-11-27. An open discussion, not a decision:** nothing is agreed beyond looking into it, and no hook is to be written before that talk.
+
+**What is known.** The kernel reports hardware sleep time in `/sys/power/suspend_stats/last_hw_sleep` (microseconds). The 2026-11-26 suspend from 22:44 to 23:16 lasted about 1,944 s by the journal, with 1,942 s in hardware sleep. The journal records suspend entry and exit, but no record of the energy used was found: `upower` is inactive and the history file checked ends in May. `batt` shows only the current charge and draw. No drain problem has been recorded.
+
+**To check.** Whether overnight drain has been noticed at all; whether `BAT0/energy_now` read before and after a suspend gives a believable figure; and whether the answer justifies another hook in `system-sleep/`.
+
+**One possible shape, if wanted.** A small hook that logs battery energy, AC state and hardware sleep time to the journal before and after suspend, with no history file or display. Item 8 covers the separate wake at the 5% battery alarm.
+
+**Omarchy reference:** [`f7bdd8378`](https://github.com/basecamp/omarchy/commit/f7bdd8378e5e14463e4c5587e747feede409489c), `default/systemd/system-sleep/omarchy-sleep-stats`, records energy and hardware sleep time across suspend and keeps a history for its power panel.
+
+## 38. Check why panel self refresh is turned off
+
+**Opened 2026-11-27. A check, with nothing decided:** no boot setting changes before the findings are read.
+
+**What is known.** The kernel command line carries `amdgpu.dcdebugmask=0x10`, which turns off panel self refresh (PSR v1 and PSR-SU). The running system has it, as did the boots sampled from 2026-09-28 on. [etc/README.md](etc/README.md) calls it "an AMD GPU workaround"; the dotfiles history and the earlier Codex messages searched gave no further reason. `/etc/default/grub` is not tracked.
+
+**To check.**
+- Why the flag was added: which symptom, on which kernel.
+- Whether the eDP panel supports PSR or Panel Replay, and which one is active with and without the flag (amdgpu debugfs, needs root). `0x10` turns off PSR only; Panel Replay has its own bit (`0x400`) and is on by default from DCN 3.1.4, the display core here, so without this the idle-draw comparison may not compare what it means to.
+- Idle battery draw with and without the flag, for one boot each from the GRUB editor so nothing persists: same brightness, a still screen, runs back to back, each read after `BAT0/power_now` has settled. How long that takes on this machine is unmeasured: measure it first (the 30–50 s in Omarchy's guide is for a Snapdragon battery driver).
+- Flicker, freezes and resume from suspend while the flag is off.
+
+**Then decide** whether to keep the flag, with the reason recorded next to it, or remove it. The expected saving is unknown; a workaround of this kind may be there to stop flicker or freezes.
+
+**Omarchy reference:** [`63695003a`](https://github.com/basecamp/omarchy/commit/63695003a) turns PSR on for a Snapdragon OLED laptop and reports the idle saving there; its [Snapdragon tuning guide](https://github.com/basecamp/omarchy/blob/5c799c21ea0b7b152da65b365d11ca9c794821d8/agents/skills/snapdragon-power-tuning.md) holds the measuring rules. The figures come from different hardware.
+
+## 39. Check whether to report unexpected packages from outside the repos
+
+**Opened 2026-11-27. Low priority, a check with nothing decided.** Nothing is wrong today.
+
+**Why.** A package that leaves the repos stays installed. Omarchy reports that when Arch dropped an old .NET runtime, its AUR helper tried to build it from source and the update failed. `sysup` uses `paru`; no check was found in the `bash` or `zsh` scripts that reports a newly foreign package.
+
+**Known state.** `pacman -Qm` lists `pandoc-bin`, `paru` and `shellcheck-bin`.
+
+**To check.** What `paru -Syu` does here with a package dropped from the repos, both when the AUR has it and when it does not; whether `pacman -Qm` against a short expected list is enough; and whether it belongs in `config-drift` or in `sysup`.
+
+**Omarchy reference:** [`c0987eac7`](https://github.com/basecamp/omarchy/commit/c0987eac74a5454b5dc98eb2dffdbacc1cc2a34c) removes the dropped runtime only when a pacman removal preview succeeds.
+
+## 40. Decide how far back a standalone pacman check looks
+
+**Opened 2026-11-27, from the review of the initramfs check fix. Nothing decided.** This was already the case before that fix.
+
+**What is wrong.** Run on its own, `config-drift` checks only the last pacman transaction (`check_last_pacman_transaction` in `bash/config-drift.d/pacman-transaction.sh`). If a kernel upgrade's initramfs build fails and any later transaction follows, such as `pacman -S ripgrep`, the section reads clean and the broken image goes unmentioned before reboot. `diagnose-boot-or-suspend` sends readers to this check for initramfs failures. `sysup` is not affected: it passes `--pacman-since` and every transaction after that point is checked.
+
+**To decide.** Whether to look back to the last transaction that rebuilt an initramfs, to everything since the current boot, or to keep the last transaction and say so in the section header. Then add one test for the case above.
+
+## 41. Start each pacman transaction block where pacman starts it
+
+**Opened 2026-11-27, from the review of the initramfs check fix. Nothing decided.** This was already the case before that fix.
+
+**What is wrong.** libalpm runs PreTransaction hooks before it logs `[ALPM] transaction started`, and both block splitters in `bash/config-drift.d/pacman-transaction.sh` cut at that line. This happens on every transaction here: `05-snap-pac-pre.hook` (the pre-update snapshot) runs first. In a `sysup` run, the first transaction's pre-hook output is dropped. A later transaction's pre-hook output is checked as part of the transaction before it. In a standalone run, the last transaction's pre-hook output is dropped. A failed pre-update snapshot printing `==> ERROR` would not be seen.
+
+**To check.** Start a block at the `[PACMAN] Running` line, or at the first `[ALPM] running` after the previous `transaction completed`. Confirm against the real log that the replay still flags only the known 2025-11-20 failure, and add one test with an error in a pre-transaction hook.

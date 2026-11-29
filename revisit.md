@@ -768,7 +768,8 @@ then run by the user.
 - **Confirmed after the fact:** package gone, `polkit` (still needed by `fprintd fwupd
   rtkit udisks2`) untouched, no orphans, no leftover `.pacsave`/`.pacnew`.
 - **Nothing else to clean up** — the XDG autostart entries it removed were already
-  `OnlyShowIn`-gated and structurally inert under niri.
+  `OnlyShowIn`-gated and structurally inert under niri. Wrong, found 2026-11-25:
+  `niri/config.kdl` still spawns the removed agent; TODO item 36 removes it.
 - **No GUI polkit agent added, deliberately.** 69 of 245 polkit actions are
   `implicit active: yes` (no prompt needed for a local session); the rest are reached only
   by CLI tools with their own agent (`pkttyagent`, `fwupdmgr`'s `FuPolkitAgent`). No GUI
@@ -1105,3 +1106,15 @@ npm can stop mid-swap under `~/.local/lib/node_modules/ctx7`, and every later `s
   history picker. Untested for `copyfile`: it copies a file reference
   (`text/uri-list`), not text, and whether the history keeps that type is unknown.
 - **Recheck:** if a copy is ever missing from the history as well.
+
+---
+
+## USB microphone onboard processing — REVISIT when trying a USB mic (2026-11-26)
+
+If a USB microphone sounds compressed, filtered, or gated across multiple apps, check for
+processing inside the microphone before changing PipeWire settings. Depending on the model,
+this can include automatic gain, noise reduction, compression, and a high-pass filter.
+Record the current settings and compare a short recording with those effects bypassed, if supported.
+
+For the Shure MV7+, [Omarchy commit `759535689`](https://github.com/basecamp/omarchy/commit/759535689fbed92f55db397aaef14f4eff027c12)
+adds `bin/omarchy-audio-mv7plus`, a CLI with a read-only `status` command and a neutral preset.

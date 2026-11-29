@@ -81,7 +81,7 @@ For future graphical or background operations requiring privilege, first look fo
 
 ### Keep the existing agent set small
 
-Claude, Codex, and AGY are installed. A future general launcher may default to Claude and allow explicit Codex or AGY selection while preserving each tool's normal approval behavior. Do not add unrestricted approval-bypass modes. The Claude/tmux workspace layout remains a separate design task.
+Claude, Codex and OpenCode are installed; AGY was uninstalled on 2026-11-20. A future general launcher may default to Claude and allow explicit Codex or OpenCode selection while preserving each tool's normal approval behavior. Do not add unrestricted approval-bypass modes. The Claude/tmux workspace layout remains a separate design task.
 
 ## Benchmark or decide before adoption
 
@@ -288,3 +288,209 @@ The 7 November pull at 17:23 CET fast-forwarded exactly 178 commits including me
 - Skipped by the user: a touchpad `scroll-factor` window rule for foot (niri 26.04 accepts it; foot has `[scrollback] multiplier=5`).
 
 Discussion complete. Last reviewed Omarchy commit: `9044b7e8e`.
+
+### 2026-11-19: `3b36b9e19..b20d7876f` (116 commits)
+
+The local reflog records a fast-forward at 19:53 CET. The review screened all 116 commits, including merges, and discussed the candidates against the Niri and Herdr setup. The 354 commits between the previous logged endpoint (`9044b7e8e`) and this pull's starting point (`3b36b9e19`) are outside this entry.
+
+**Recorded for follow-up**
+
+- **Return to the notification sender** (`0558c72c4`). Omarchy anchored its Fantasi match to avoid focusing a window that merely mentioned the app. [TODO item 33](../TODO.md#33-return-to-the-window-that-sent-a-notification) ties this to [issue #2](https://github.com/FarhadManiCodes/dotfiles/issues/2). Investigate carrying the originating Niri window ID in an opt-in Mako action. The acceptance check uses two Foot windows with the same title and app ID.
+- **Verify Herdr visually in isolation.** Omarchy used the real renderer and isolated test settings after its software preview hid effects that worked on the desktop. [Herdr Milestone 1](herdr-implementation.md#milestone-1-base-config-live) calls for checking light and dark in a disposable Herdr session in foot. [Omarchy commit `c6945dec2`](https://github.com/basecamp/omarchy/commit/c6945dec274644ed825dd93df0b84ce81b53269c)
+
+**Reviewed and skipped**
+
+- **Terminal launch environment** (`b20d7876f`). Existing `footclient` calls use the Foot server's environment by default. Codex's command environment had the same color and pager overrides as the upstream report, but the running Foot server's environment was unavailable for verification.
+- **Herdr binary update check** (`b49c74df8`). The migration already plans to disable it while keeping manifest checks enabled. `sysup` manages binary updates through `herdr-cargo`.
+- **Regression fixtures and detached launches** (`eb701f1f9`, `c0c63402a`). Test audit item 21 already covers making assertions fail for the intended reason and cleaning up background processes and temporary files. No new local cleanup race was identified.
+- **Manual agent account choice and per-agent launchers** (`92deb4302`, `f525d4368`). No account rotation is configured. Herdr Milestone 5 already plans a picker that opens an agent tab in the current project.
+- **Model memory and download size** (`adaf22031`, `4be96ba83`). The offline GLM-OCR fallback already has a measured memory footprint. There is no local model update panel, and the `sysup` restart report is already planned.
+- **Menu ranking, printing, and regional settings** (`d54cde78f`, `699319d40`, `b4010b232`). The checked Fuzzel menus search one list at a time. CUPS and cups-browsed are absent, and installed packages require Ghostscript. US English and the chosen German regional formats are already configured.
+
+Discussion complete through `b20d7876f` for this pull. The earlier gap remains outside this review.
+
+### 2026-11-20: `b20d7876f..3b88cbcee` (17 commits)
+
+The local reflog records a fast-forward at 20:31 CET. All 17 commits were screened, 2 of them translation syncs.
+
+**Recorded for follow-up**
+
+- **Lock screen stays lit after a media key** (`3869d6652`). Your volume, mic, brightness and play keys work while locked and wake the panel. swayidle should re-arm its timers on any input, but this is unconfirmed. TODO item 34 holds a one-key check.
+
+**Reviewed and skipped**
+
+- **Drive formatting** (`38b2cebfa`). It hardens Omarchy's own `format-drive` function. The dotfiles have no `mkfs` or `dd` wrapper.
+- **Fingerprint reader detection** (`19fe28340`). FocalTech is added to a vendor list. The reader here is a Goodix `27c6:6594`, already enrolled with fprintd.
+- **Browser focus by window class** (`32baee97d`). It changes Omarchy's `omarchy-launch-browser`. The dotfiles have no browser-focus launcher; TODO item 20 covers external links.
+- **Quickshell shell changes** (`3edd80310`, `eda4adb32`, `f458b5757`, `40556923f`). The keybindings menu, audio panel, crash dialog and agents panel belong to the Quickshell desktop, which is not installed.
+- **Omarchy content and packaging** (`0c230d540`, `d7d69f63d`, `ff6533ee8`, `14b1ee10b`, `1eb7ed873`, `1a3493ce2`, `3b88cbcee`, `90cab2fc8`, `9aad31a99`). Optional app entries, fonts, theme loops, skill renames, the manual and translations. None changes behavior this system shares.
+
+Discussion complete through `3b88cbcee` for this pull.
+
+### 2026-11-24: `3b88cbcee..7427fab86` (188 commits)
+
+The local reflog records a fast-forward at 11:03 CET. All 188 commits were screened: 147 messages and file lists were read, with about 40 diffs, and 41 are translation syncs and merges. Three ideas came out of it.
+
+**Recorded for follow-up**
+
+- **Ly waits about 2 s for Wi-Fi at boot** (`465247f11`). `systemd-analyze critical-chain ly@tty2.service` shows Ly behind `systemd-user-sessions`, `network.target` and `iwd.service`, which takes 2.1 s. Nearly all of that is a `sleep 2` in the iwd drop-in, and no commit records why it exists. `nowait.conf` does not clear iwd's `Before=` as the README says. TODO item 35 audits both before any change.
+- **Panel after a suspend with the screen off** (`eb7cfd015`). The monitors power off at 305 s and the machine can suspend with the panel already dark. Whether niri lights it on resume is unknown. Added to TODO item 34 as a second check.
+
+**Reviewed and skipped by the user**
+
+- **Low-battery warning on a charger that cannot keep up** (`a91badb52`, `e0cdfc6de`). `notifiers/power-notify/power-notify.c` warns only when `AC/online` is 0, and its level timer is off while plugged in. With `AC/online=1` and `BAT0/status` Discharging, there is no low, critical or danger notice. Not tested with a weak charger.
+
+**Checked and not applicable**
+
+- **Boot and shutdown helpers** (`7ffd4a996`, `94a8c3c33`, `f38a102a7`, `3aab775bb`, `93a53afa8`, `db5fa1134`). `ufw` and `thermald` are not installed, and the previous boot's journal has no stop-job timeout.
+- **Fingerprint packages** (`1bcb85eac`). The system runs stock `libfprint` 1.94.100-2, with no TOD or git variant to protect.
+- **Bluetooth firmware unload** (`de35f241a`). The wireless card is a Qualcomm QCNFA765, not a MediaTek MT7925.
+- **Symlinked configs, lock files and temp paths** (`eb12b5435`, `2d9c60fbc`, `19db4b759`, `ec17b203f`). The scripts use `mktemp`, keep their locks under `XDG_RUNTIME_DIR` with `flock`, and use no `sed -i`. The one script that rewrites a config, `papis-bib`, already writes through a symlink.
+- **Orphaned watchers** (`b1bb225c9`, `4e633234d`). No script in the dotfiles starts a long-lived watcher child. The only `inotifywait` running is `grub-btrfsd`'s, with a live parent.
+- **Key-position bindings and dictation** (`67bb5448b`, `1114430ff`, `6adb5fee8`, `cbdf480e6`, `dcb3f8e96`, `1010f2f0b`). These are Hyprland bindings, and the niri layout is plain `us`.
+- **Download error on the toast** (`1d7186438`). It changes Omarchy's Chromium yt-dlp host, which has no counterpart here.
+
+**Reviewed and skipped**
+
+- **Omarchy's Quickshell desktop** (agents panel, local models panel, Pi, notifications, clipboard, lock service, launcher scrolling, polkit labels). Quickshell and Hyprland are not installed.
+- **Installer, hardware families and regions** (kmscon setup, hostname, Surface, Snapdragon, HP, Yoga, Dell, Intel Mac, Samsung, China mirrors and hidden apps, Game Vibes, fonts, WeChat). They do not apply to a ThinkPad P16s Gen 2 AMD that is already installed.
+- **Omarchy's own tooling** (CLI speedups, i18n, test suite, migrations, skill and manual changes, 41 translation syncs and merges). They change Omarchy's commands and documents, not behavior this system shares.
+
+- **Fork-avoidance speedups** (`e3802fd9c`, `98e2adef5`, `9e998d91a`, `f8f9fed54`, `eef578065`). The technique was checked here by measurement on 2026-11-24, warm, from `/tmp`, with hyperfine. `zsh -i -c exit` takes 36.0 ms ± 4.8 ms over 40 runs, and 35.0 ms ± 1.5 ms in a second run, against 2.2 ms for `zsh -f`; `bash -ic exit` takes 2.8 ms. `bash/hardware-readings` takes 41.5 ms over 20 runs, of which `sensors -j` alone is 33.0 ms, so the script adds about 8.5 ms. Nothing is slow enough to gain from it. Not measured: `wob-control` (changes the volume), `cliphist-store-guard` (writes clipboard history), and `status-menu` and `media-menu.sh` (interactive menus). This is a measurement of the scripts named, not of every script.
+
+Discussion complete through `7427fab86` for this pull.
+
+### 2026-11-24: 7427fab86..65d3982b3 (11 commits)
+
+All 11 commits were screened; the memory and slice diffs were read in full.
+
+**Reviewed and skipped by the user**
+
+- **Protect niri and pipewire under CPU or swap load** (`10c65dc6d`). Omarchy gives `session.slice` `CPUWeight=500` and `MemorySwapMax=0`. Here niri and pipewire run in `session.slice` and every shell and app runs in `app.slice`, so the layout matches. CPU pressure `full` is 0, memory pressure is about 0, and `pswpin` and `pswpout` are 0, so there is no measured stall. Not tested under a heavy numeric job.
+
+**Checked and not applicable**
+
+- **zram cap and reclaim tuning** (`3c295f275`). Omarchy moves from `zram-size = ram`, zstd and `vm.swappiness=150` to `min(ram / 2, 8192)`, lzo-rle and swappiness 1. This system already has `ram / 3`, zstd and swappiness 10 (`revisit.md`, accepted 2026-09-06), and has never swapped a page. Omarchy has moved toward the existing choice, not past it.
+- **Firefox and Zen updater policy** (`873ffbc84`). The installed Firefox is Arch's package, which has no updater, and Zen is not installed.
+
+**Reviewed and skipped**
+
+- **Hardware and Omarchy-only** (`5dff22538` Snapdragon camera nodes, `f958290c6` Surface iptsd, `6169f05c8` ultrawide mode labels, `a19d38d0a` Quickshell notification icons, `372e1dec9` `omarchy-make-app`, `65d3982b3` Pi defaults, `6ffadc3e1` Gruvbox keyboard backlight, `9233a4b45` Omarchy CI). None applies to a ThinkPad P16s Gen 2 AMD on niri without Quickshell, Pi or Gruvbox keyboard lighting.
+
+Discussion complete through `65d3982b3` for this pull.
+
+### 2026-11-25: `65d3982b3..f767c7a6c` (69 commits)
+
+The local reflog records a fast-forward at 21:26 CET. The review ran in Codex and screened all 69 commits, including 3 merges. This entry was written on 2026-11-27 from that session.
+
+**Recorded for follow-up**
+
+- **Stale `mate-polkit` startup line** (found while checking the polkit prompt change, `5318bdaca`). Niri still launches the removed agent. [TODO item 36](../TODO.md#36-remove-the-stale-mate-polkit-startup-entry). Terminal authorization stays as it is.
+
+**Raised, no decision recorded**
+
+- **Read-only hardware check** (`14504bfd8`). A short checklist for Wi-Fi, audio and the panel in the boot and suspend skill, for use after a kernel update or a bad resume.
+- **Lower CPU priority for local model servers** (`c2ea2d87c`). Worth another look if the OCR fallback or the semantic checks make the desktop sluggish.
+- **Race tests that wait for an event** (`d4512a755`). The test audit is the place for it.
+
+**Checked and already covered or not applicable**
+
+- Foot already has `workers=4` (`04cd61ae9`, `756adabab`), the DNS fallback rule is in `/etc/nsswitch.conf` (`4056b357f`), and Git finds the packaged `gh` through `PATH` (`3f5694e78`).
+- The clipboard race (`de5d1cd61`) comes from reading a list by position. The local picker passes a Cliphist entry ID.
+- Most of the other commits belong to Omarchy's desktop, its installer or other hardware.
+
+Discussion complete through `f767c7a6c` for this pull.
+
+### 2026-11-26: `f767c7a6c..7be231846` (45 commits)
+
+The local reflog records a fast-forward at 19:30 CET. The review ran in Codex and screened all 45 commits. This entry was written on 2026-11-27 from that session.
+
+**Recorded for follow-up**
+
+- **Tests that wait for the state they check** (`522d47afe`). Added to TODO item 21.
+- **USB microphone onboard processing** (`759535689`, Shure MV7+). A note in `revisit.md` for when a USB microphone is tried.
+
+**Reviewed and skipped by the user**
+
+- **A known-good boot image beside the rollback snapshots** (`c3108ac42`). Every GRUB snapshot entry loads the current files from `/boot`. GRUB and both kernels stay, with no boot change.
+- **Clock resync after a clock jump** (`0eaa278b3`). The status menu reads the time on demand.
+- **Webcam relay and speaker tunings** (`6c426bf23`, `155c4b4c0`, `a1dda991e`, `82656f6cc`, `27bc9726d`). The webcam is a USB `uvcvideo` device and the speaker profiles are for other laptops.
+- **Workspaces left without a monitor** (`2dfb187fa`). The Niri bindings use native workspace actions, and no unreachable workspace is recorded. HDMI disconnect was not tested.
+- **An installed Node that provides `nodejs`** (`e0d083ff4`). Arch's `nodejs` is installed; TODO item 26 covers dependency replacement.
+- **Polkit prompt layout** (`a30167e00`, `618051603`). Authorization is in the terminal.
+- **CLI-installed models in a panel** (`b64e765f6`). The local OCR model is an automatic fallback.
+- **Initramfs rebuilds, bar surface size, menu width, keyboard layout table** (`982ea1eb0`, `e33c5a8fe`, `790e82485`, `b982dc919`, `f989b43e9`). No settings package, persistent bar or installer here, and the Fuzzel menus already have fixed widths.
+
+Discussion complete through `7be231846` for this pull.
+
+### 2026-11-26: `7be231846..9c2792f40` (4 commits)
+
+The local reflog records a fast-forward at 19:55 CET. The review ran in Codex. This entry was written on 2026-11-27 from that session.
+
+**Checked, no change**
+
+- **Shure MV7+ controls in the CLI** (`081715b58`). The `revisit.md` microphone note already covers it.
+- **Camera panel controls, translations and an ARM package list** (`7f762a75a`, `9c2792f40`, `1b9529000`). The webcam is a USB device and the dotfiles build no ISO.
+
+Discussion complete through `9c2792f40` for this pull.
+
+### 2026-11-27: `9c2792f40..153d177e7` (82 commits)
+
+The local reflog records a fast-forward at 20:06 CET. The range holds 78 non-merge commits and 4 merges. Every non-merge message and file list was read, with the diffs that looked relevant. Later closer looks read about half of the remaining diff; tests, desktop UI code, the large new command files and much of the hardware setup were not read.
+
+**Recorded for follow-up**
+
+- **Idle cost of the Herdr server** (`0c67de009`). Omarchy stopped autostarting it, reporting about 16 wakeups a second while idle; this was not measured here. Herdr 0.9.5 was not running, with no startup line or user unit found. A check was added to [Herdr Milestone 1](herdr-implementation.md#milestone-1-base-config-live). The commit's SSH clipboard fix does not apply while `sshd` is disabled.
+- **Battery drain during sleep** (`f7bdd8378`). Kept as an open discussion, with nothing decided: [TODO item 37](../TODO.md#37-discuss-whether-to-measure-battery-drain-during-sleep).
+- **Panel self refresh turned off here** (`63695003a`, found on a closer second look). Omarchy turns it on for one Snapdragon OLED laptop; this system disables it with `amdgpu.dcdebugmask=0x10`, with no reason found beyond "an AMD GPU workaround". Nothing decided: [TODO item 38](../TODO.md#38-check-why-panel-self-refresh-is-turned-off).
+- **Battery health in `batt`** (`f7bdd8378`). Added to [TODO item 25](../TODO.md#25-align-batt-with-the-status-menus-battery-reporting) with the readings (88.2% around 2026-10-01, 81.1% on 2026-11-27) and a recalibration test that has not been run.
+
+**Adopted**
+
+- **One initramfs success hid another build's failure** (the idea came from reading `0ca92c3c4`, which stops earlier log output from hiding an update's failed build). `config-drift` warned only when a transaction held no success line, so with `linux-lts` built before `linux`, a second build that stopped without an error line read as clean. Each preset build now needs its own success or deliberate skip, an empty preset file warns, and a hook run that printed output without any success warns, with cases that failed before the change. A hook that dies without printing anything is still not seen, because a run that selects no preset is silent and legitimate. Run over the whole pacman log, the only rebuild flagged is the known 2025-11-20 failure.
+
+**Checked: already handled or set differently**
+
+- **Tab-separated readings** (`7f81f1b6b`). `hardware-readings` always fills its five fields.
+- **Subscribe before the first scan** (`fd25d608b`). `power-notify`, `mic-notify` and `net-notify` set up their event source before their first read.
+- **Closed lid on external power** (`9dfce75c0`). The logind drop-in already sets `HandleLidSwitchExternalPower=lock`.
+- **NMI watchdog, journal cap, huge pages** (`f5438c96d`, `9c6677eab`). The watchdog reads 0 and the journal is capped at 200M. Huge pages stay `always`: Omarchy's change targets 8 GiB machines, and this one reports 58 GiB.
+- **Power profile on battery** (`67c1fee65`). It configures `power-profiles-daemon`; TLP sets `balance_power` here.
+- **Browser video decode, `gh` credential helper** (`43821cb7e`, `e6b8386b9`). No Chromium package, and mpv uses `hwdec=vaapi`. Firefox hardware decoding was not checked: the profile's `media.ffmpeg.vaapi.enabled` is a name the installed Firefox 161 does not contain, so it shows nothing. Git already calls `!gh auth git-credential`.
+- **Early-exit pipes** (`518062644`). No `| grep -q` was found on a line in the scripts that use `pipefail`. `check-skills`, `papis-bib` and `papis-add-paper` use `| head -1` without `set -e`. The `fzf` pipelines opened in `gci` and `tmux-cpp-tools` do not lose a selection to an early exit. Nothing was run to provoke the failure.
+
+**Reviewed and skipped**
+
+- **Memory protection, app memory cap, out-of-memory notice** (`dbc3aeaf1`, `0d225171e`, `7f81f1b6b`). Related to the `session.slice` change skipped on 2026-11-24. The cap's size threshold would include this machine, but no kernel OOM kill was found in the journal across all boots back to 2026-09-28, swap was unused, and `systemd-oomd` is disabled.
+- **Network and Bluetooth commands** (`03e670714`, `9b1c2f30f`, `c5fbeec6e`, `d360a0b37`). Networking is iwd, Bluetooth is `bluetui`, and no rfkill toggle script was found.
+- **Drive automounting** (`fd25d608b`, `b01e8b116`). No `udiskie`; drives are mounted from vifm.
+- **Software not in use** (`7abc952fd`, `295e8b28a`, `30831d8b8`, `fa897dc05`, `a1d7fc1a8`, `a43cedd24`, `d461b9261`, `aeda788b6`): mise, CUPS, LibreOffice, Steam, Pi, the headless Chrome look tools and Omarchy's image viewer launcher.
+- **`pkexec` reason text and agent resume at login** (`d4779d424`, `8f191d827`). Authorization is in the terminal; Herdr Milestone 3 covers agent resume.
+- **Other hardware** (`0d03063cd`, `039b1f0ce`, `4f7e81385`, `8e92b7449` Intel; `c921707f6`, `c304e8ca1`, `44ff2065a`, `4e1ee517e`, `5c799c21e`, `1da3ffdad`, `eac590b60` ASUS, Snapdragon and Anduril; `10287a472`, `06ea210fe` 8 GiB tuning; `9bacda154` camera relay). Wi-Fi power save is already on here.
+- **Omarchy's boot loader** (`f75565bab`, `7da256826`, `3c8da43aa`). This system boots with GRUB.
+- **Omarchy's desktop shell and menus** (`10870ca48`, `a11b6a601`, `ecd8a5324`, `cbd7139ac`, `438a59c67`, `c1b2b03d4`, `4a2de629c`, `a9f721d93`, `33c2f660f`, `b02dd992d`, `105d18d53`, `37eb0a3bd`, `f5b4db67c`, `5cdb507d2`, `aed2a30ec`). Quickshell and Hyprland are not used.
+- **Omarchy's commands and tests** (`c9af681cb`, `960f77263`, `c63f32f7a`, `bacc2acdd`, `e0ac77dc5`, `48f622d08`, `153d177e7`).
+- **Translations** (9 commits).
+
+Discussion complete through `153d177e7` for this pull.
+
+### 2026-11-27: `153d177e7..c56cbe923` (11 commits)
+
+The local reflog records a fast-forward at 21:38 CET. The range holds 9 non-merge commits and 2 merges. The diffs were read apart from the panel UI code and most translation files.
+
+**Recorded for follow-up**
+
+- **A package Arch drops can break an update** (`c0987eac7`). No .NET package is installed, and the three foreign packages (`pandoc-bin`, `paru`, `shellcheck-bin`) show no dropped leftover. [TODO item 39](../TODO.md#39-check-whether-to-report-unexpected-packages-from-outside-the-repos).
+
+**Checked and not applicable**
+
+- **Early-exit pipe in the test runner** (`f7e2d873c`). No unguarded case was found in the local scripts that stop on errors; the matching `tmux-cpp-tools` pipelines end in `|| true`.
+- **Login screen popups** (`d0e2275ad`). Hyprland under SDDM; the login manager here is Ly.
+- **Dell audio workarounds retired** (`12ffcf2c0`). Dell hardware. Removing a workaround once upstream is fixed already applies to TODO items 35 and 38.
+
+**Reviewed and skipped**
+
+- **Agents panel and Chrome offer** (`ea5838709`, `e2559a478`, `7d682ddb3`).
+- **Translations** (`6cf7a9324`, `c56cbe923`).
+
+Discussion complete through `c56cbe923` for this pull.

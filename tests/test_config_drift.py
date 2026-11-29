@@ -127,7 +127,7 @@ class ConfigDriftTests(unittest.TestCase):
 
     def test_ownership_ok_survives_a_skip(self):
         setup = "root_dst=(/etc/example) root_list_bad=0\ncheck_privileged() { RESULT; }"
-        message = "under root-owned directories (unreadable paths listed above excluded)"
+        message = "parent directories included (access exclusions listed above)"
         self.assertIn(
             message,
             self.run_check(
@@ -176,7 +176,7 @@ class ConfigDriftTests(unittest.TestCase):
         self.write("etc/unowned.txt", "")
         self.write("etc/modified.txt", "")
         stub = r"""
-find() { [[ $3 == f ]] || { printf '/etc/secret\n'; return; }; printf '/etc/a\n'; return 1; }
+find() { printf 'd /etc/secret\nf /etc/a\n'; }
 pacman() { if [[ $1 == -Qlq ]]; then printf '/etc/a\n'; else printf 'Name : a\n'; return $qii_status; fi; }
 """
         message = "no new paths"
@@ -193,6 +193,13 @@ pacman() { if [[ $1 == -Qlq ]]; then printf '/etc/a\n'; else printf 'Name : a\n'
         )
         self.assertIn("scan failed, cause unknown", output)
         self.assertNotIn(message, output)
+        # A file no package owns is reported.
+        output = self.run_check(
+            "check_etc_baselines",
+            stub
+            + "qii_status=0\nfind() { printf 'f /etc/a\\nf /etc/new\\n'; }",
+        )
+        self.assertIn("+ /etc/new", output)
 
     def test_spotify(self):
         base = 'client_id = "SECRET_TEMPLATE"\nblank = ""\nnumber = 1\n[device]\nvolume = 70\nclient_id = "nested"\n'
@@ -295,6 +302,41 @@ pacman() { if [[ $1 == -Qlq ]]; then printf '/etc/a\n'; else printf 'Name : a\n'
             "never reported success",
             self.run_check("check_last_pacman_transaction"),
         )
+        # With two kernels, one image's success must not answer for the other.
+        # The hook may legitimately build nothing, but then it prints nothing.
+        hook = "[ALPM] running '90-mkinitcpio-install.hook'..."
+        build = "[ALPM-SCRIPTLET] ==> Building image from preset"
+        success = "[ALPM-SCRIPTLET] ==> Initcpio image generation successful"
+        skipped = (
+            "[ALPM-SCRIPTLET] ==> WARNING: No image or UKI specified."
+            " Skipping image 'x'"
+        )
+        kver_skipped = (
+            "[ALPM-SCRIPTLET] ==> WARNING: No kernel version specified."
+            " Skipping image 'x'"
+        )
+        later = "[ALPM] running '99-other.hook'..."
+        note = "[ALPM-SCRIPTLET] ==> unrelated output"
+        empty = (
+            "[ALPM-SCRIPTLET] ==> WARNING: Preset file 'x' is empty or does"
+            " not contain any presets."
+        )
+        for lines, expected in [
+            ((build, success, build), "never reported success"),
+            ((build, build, success), "never reported success"),
+            ((hook, later, note), "clean (new)"),
+            ((hook, build, skipped), "hook ran and no image reported success"),
+            ((hook, build, success, build, skipped), "clean (new)"),
+            ((build, success, build, kver_skipped), "never reported success"),
+            ((build, success, empty), "empty mkinitcpio preset"),
+        ]:
+            with self.subTest(lines=lines):
+                output = "".join(f"[new] {line}\n" for line in lines)
+                self.write("pacman.log", transaction("new") + output)
+                self.assertIn(
+                    expected,
+                    self.run_check("check_last_pacman_transaction"),
+                )
         (self.root / "pacman.log").unlink()
         self.assertIn(
             "not readable", self.run_check("check_last_pacman_transaction")
@@ -520,7 +562,7 @@ pacman() { if [[ $1 == -Qlq ]]; then printf '/etc/a\n'; else printf 'Name : a\n'
             "vim/vimrc": "live/vim",
             "containers/pg.container": "live/containers/systemd/pg.container",
             "applications/example.desktop": "home/.local/share/applications/example.desktop",
-            "ptpython/config.py": "home/.config/ptpython/config.py",
+            "ptpython/config.py": "live/ptpython/config.py",
             "skills/example/SKILL.md": "home/.claude/skills/example",
             "zsh/.zshrc": "home/.zshrc",
         }
@@ -694,7 +736,7 @@ pacman() { if [[ $1 == -Qlq ]]; then printf '/etc/a\n'; else printf 'Name : a\n'
     def test_failed_pacman_inventory(self):
         output = self.run_check(
             "check_etc_baselines",
-            'pacman() { return 1; }; find() { printf "/etc/example\\n"; }',
+            'pacman() { return 1; }; find() { printf "f /etc/example\\n"; }',
         )
         self.assertIn("unowned files not compared", output)
         self.assertIn("modified files not compared", output)
@@ -704,7 +746,7 @@ pacman() { if [[ $1 == -Qlq ]]; then printf '/etc/a\n'; else printf 'Name : a\n'
         self.write("etc/unowned.txt", "")
         self.write("etc/modified.txt", "/etc/one\n/etc/two\n")
         stub = r"""
-find() { printf '/etc/one\n/etc/two\n'; }
+find() { printf 'f /etc/one\nf /etc/two\n'; }
 pacman() {
   if [[ $1 == -Qlq ]]; then
     printf '/etc/one\n/etc/two\n'
