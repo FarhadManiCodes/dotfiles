@@ -40,7 +40,17 @@ if command -v eza >/dev/null 2>&1; then
   alias eta='eza -T -a --icons --level=2 --ignore-glob=".git"'
 
   # Developer-focused tree (ignore build artifacts, deps, etc.)
-  alias treez='eza -T -L 3 --icons --ignore-glob=".*|*.egg-info|*.log|*.lock" --ignore-glob="node_modules|__pycache__|venv|dist|build|cmake-build-*|_build|target|coverage"'
+  # eza keeps only the last --ignore-glob, so all patterns go in one. No ".*":
+  # eza skips hidden entries without -a, and ".*" would match the root itself.
+  # A shell that sourced the old treez alias still has it on reload: the
+  # `function` form is not alias-expanded, and the unalias lets it win.
+  (($+aliases[treez])) && unalias treez
+  function treez {
+    local skip=('*.egg-info' '*.log' '*.lock' node_modules __pycache__ venv dist
+      build 'cmake-build-*' _build target coverage)
+    eza -T -L 3 --icons --ignore-glob="${(j:|:)skip}" "$@"
+  }
+  (($+functions[compdef])) && compdef treez=eza
 
   # ============================================================================
   # EZA - Interactive & Utility
