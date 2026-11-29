@@ -176,3 +176,14 @@ Decided 2026-10-25; a map of how files group for jscpd is planned for later.
     `(base.replace('client_id = "SECRET_TEMPLATE"\n', ""), None),`, `),`
   - test_niri_session_isolated.py <-> test_sysup_bgutil.py: `)`, `self.assertEqual(`
   - test_sioyek_papis.py <-> itself: `"citation_key": "[1]",`, `"citation_key": "[3]",`
+
+## bash/herdr-cargo <-> itself
+- Verdict: accepted
+- Code: `cargo "${install_args[@]}" --root "$work/stage" herdr {lockfd}>&- \` <->
+  `cargo "${install_args[@]}" --root "$cargo_root" --force herdr {lockfd}>&- \`
+- Reason: two safety steps in order, not one step repeated: the staged build is
+  version-checked and the installation it may replace is confirmed unchanged, then
+  the real install is checked against the selected release. Each has its own root,
+  comparison and failure message, and a shared helper would hide which step failed.
+- Date: 2026-11-29
+- Lines when judged: bash/herdr-cargo:241-246 <-> bash/herdr-cargo:249-254
