@@ -125,7 +125,8 @@ case "$1" in
     do
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        logger -t unblock-fuse "user.slice not running after ${i}s (FreezerState: ${state:-no answer}) -- rclone NOT remounted"
+        logger -t unblock-fuse \
+          "user.slice not running after ${i}s (FreezerState: ${state:-no answer}); rclone not remounted"
         exit 1
       fi
       sleep 1
