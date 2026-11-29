@@ -69,6 +69,14 @@ class CodexLimitsTests(unittest.TestCase):
         self.assertIn("Codex did not answer", result.stderr)
         self.assertEqual(result.returncode, 1)
 
+    def test_error_reply_names_the_refusal(self):
+        result = self.run_limits(
+            ['{"id":2,"error":{"code":-32600,"message":"not logged in"}}']
+        )
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Codex refused the request: not logged in", result.stderr)
+        self.assertEqual(result.returncode, 1)
+
     def test_codex_missing(self):
         result = self.run_limits([], codex=False)
         self.assertEqual(result.stdout, "")

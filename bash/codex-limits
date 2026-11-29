@@ -82,12 +82,18 @@ def main():
     # Weekday names in the user's language, as the rest of the desktop shows.
     with contextlib.suppress(locale.Error):
         locale.setlocale(locale.LC_TIME, "")
+    reply = ask_codex()
     try:
-        lines = [describe(w) for w in windows_of(ask_codex())]
+        lines = [describe(w) for w in windows_of(reply)]
     except KeyError, TypeError, ValueError:  # a missing or malformed value
         lines = []
     if not lines:
-        print("codex-limits: Codex did not answer", file=sys.stderr)
+        match reply:
+            case {"error": {"message": str() as message}}:
+                problem = f"Codex refused the request: {message}"
+            case _:
+                problem = "Codex did not answer"
+        print(f"codex-limits: {problem}", file=sys.stderr)
         return 1
     print("\n".join(lines))
     return 0

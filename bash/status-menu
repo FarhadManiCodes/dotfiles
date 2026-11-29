@@ -170,7 +170,10 @@ case "$choice" in
     notify-send -u low "${WORLD} World Clock" "$body"
     ;;
   *Codex*)
-    body=$(codex-limits 2>/dev/null)
+    # Its stderr is silent on success and on failure says why (a refusal such as
+    # a lapsed login, or no answer), so one capture serves both.
+    body=$(codex-limits 2>&1)
+    body=${body#codex-limits: }
     notify-send -u low "${OPENAI} Codex limits" "${body:-Codex did not answer}"
     ;;
   *Claude*)
