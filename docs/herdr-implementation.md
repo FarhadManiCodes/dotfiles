@@ -170,6 +170,7 @@ Decisions: Steps 2–7 and the draft config.
 
 Work:
 - Add `herdr/config.toml` from the draft config, without the placeholder helper commands (C++ and copy-output). Each of those arrives with its own milestone.
+- Keep `resume_agents_on_restore = false` in the live config through the Milestone 2 cutover. Any later enablement must meet Milestone 3's deployment gate.
 - Add the `[app-name=Herdr]` `format` rule to `mako/config` (Step 3).
 - Link `config.toml` as a single file in `install.sh`, not the whole directory, and add it to `bash/config-drift` and the explicit file list in `bash/config-drift.d/symlink-integrity.sh` (paths not listed there are skipped). Before linking, compare the independent live `~/.config/herdr/config.toml` with the tracked one and keep anything wanted from it.
 - Run `wl-copy` under `setsid` in Vim's `\y` maps (`vim/config/mappings.vim`): `\y` in the `Prefix+e` editor is the daily copy path from Milestone 2, and a bare `wl-copy` can die with the editor.
@@ -177,6 +178,7 @@ Work:
 
 Acceptance criteria:
 - [ ] `herdr config check` passes on the tracked file.
+- [ ] In a disposable session using the Milestone 1 config, a full server restart restores the layout and leaves a saved, resume-capable agent conversation stopped.
 - [ ] `~/.config/herdr/config.toml` is a symlink into the checkout. A listing of `~/.config/herdr` before and after shows sockets, logs and session data untouched.
 - [ ] `bash bash/config-drift` reports the Herdr mappings as clean.
 - [ ] Pressed by hand in foot, each of these works: `Prefix+$`, `Prefix+|`, `Prefix+Alt+g`, `Alt+Shift+Left/Right` and direct `Alt+1..9`. A key that fails gets a different binding, recorded in Step 5.
@@ -215,20 +217,30 @@ Acceptance criteria:
 - [ ] fzf's history, file and directory widgets still work inline with `--height 40%` in Herdr, plain foot and a tmux comparison session.
 - [ ] foot's `Ctrl+Shift+y` and `Ctrl+Alt+c` tested inside Herdr: run a command with known multi-line output, copy it, and compare the clipboard with the real command, directory and output. If they match, record that they work until Milestone 4. If not, record them as untrusted inside Herdr until Milestone 4 replaces them; they keep working in plain foot (`Mod+T`).
 
-Until Milestone 3 lands, a full restart restores layout and directories; with `experimental.pane_history = true`, saved screen history may return only when the restored layout exactly matches the saved one. Herdr already tries to resume agents (`resume_agents_on_restore` is on from Milestone 1, unproven until Milestone 3); editors and other tools are not relaunched.
+Until Milestone 3 lands, a full restart restores layout and directories. With `experimental.pane_history = true`, saved screen history may return only when the restored layout exactly matches the saved one. Resume agent conversations and reopen editors and other tools manually.
 
 ### Milestone 3: Restart recovery
 Decisions: Step 2R.
 
 Prove first:
 - [ ] A relaunch mechanism that records, per persistent pane, which editor and project session or which tool (with its directory, Python environment and database) to start, and starts it after Herdr restores the layout. New pane IDs must not break it.
-- [ ] Native resume works for OpenCode, Claude Code and Codex through their Herdr integrations with `resume_agents_on_restore = true`.
+- [ ] In a disposable session, test native resume for OpenCode, Claude Code and Codex through their Herdr integrations with `resume_agents_on_restore = true`. Verify the pane's working directory and checkout identity when the deferred resume is about to spawn the agent. Bind the child's working directory to the directory verified at that point, for example by checking through an open directory handle and using that handle to set the child's working directory. Missing or mismatched saved identity prevents launch, including for panes saved before the check was introduced.
+- [ ] Keep live native auto-resume disabled unless the guarded restart tests pass and the deployment can enforce the guard at every server start. Enable it only for the exact executable verified to enforce the guard. Starting after an install, update or rollback must leave native auto-resume disabled for an unsupported or unverified executable. Keep manual resume if the existing deployment and launch paths cannot enforce this rule.
 - [ ] A saving policy for Vim sessions, and for Neovim launches the current auto-tracking misses (`nvim file`, non-Git directories).
 
 Acceptance criteria:
 - [ ] Each case is tested separately: detach and reattach, full server restart, reboot.
 - [ ] With several projects in one workspace, each project's editor reopens with its own `Session.vim`: files, splits and editor tabs.
-- [ ] OpenCode, Claude Code and Codex each resume their own conversation. Two agent tabs on one project resume as two conversations.
+- [ ] With guarded resume enabled in a disposable session, OpenCode, Claude Code and Codex each resume their own conversation. Two agent tabs on one project resume as two conversations.
+- [ ] Test update and rollback with a saved resumable pane by switching from a verified build to an unsupported build in an isolated deployment. Start a fresh server through the normal launcher and directly. Verify that native auto-resume is disabled and the saved agent never launches.
+- [ ] Guarded auto-resume covers regular Git checkouts with a `.git` directory and linked Git worktrees. Resolve the checkout from the pane's working directory, including when it is a subdirectory, and match the saved checkout type and root. Reject a symlink at the checkout root path. Leave non-Git directories and unsupported Git layouts for manual resume and report why.
+- [ ] For a regular checkout, require a real `.git` directory at the root and verify that it matches the saved Git common directory.
+- [ ] For a linked worktree, open `.git` without following symlinks, confirm the opened file is regular, then read and parse its `gitdir:` line. Resolve a relative target from the directory containing `.git`. Check the resulting worktree admin directory and Git common directory against the saved linkage.
+- [ ] For either layout, save and verify two identities. A Git admin identifier, such as a random marker in the checkout's own Git admin directory, distinguishes a recreated checkout with reused Git paths. Independently identify the checkout root directory itself using metadata read from the verified directory object. The directory identity must survive reboot, commits and branch switches and distinguish a replacement at the same path even when Git metadata is carried over. Require both identities to match before resuming.
+- [ ] In a full restart test, a pane saved in a subdirectory of an ordinary checkout resumes its conversation in that subdirectory. Repeat with a fresh clone at the same path, branch and commit. The affected pane stays stopped and reports the path and reason. Verify that a pane saved in a non-Git directory also stays stopped and reports that it requires manual resume.
+- [ ] In a disposable session with two saved agent panes, test full restarts with one worktree removed, recreated from the same repository at the same path on the same branch and commit, replaced by a different checkout at that path, replaced by a file, or replaced by a symlink. Also test replacing its regular `.git` pointer with a symlink to a file containing the original pointer. In each case the affected pane stays stopped and reports the path and the reason verification failed. The other pane resumes its own conversation in its original worktree. Also verify that the original worktree still resumes after a commit or branch switch between save and restart.
+- [ ] Repeat the two-pane restart test after replacing one linked worktree directory and copying its regular `.git` pointer into the replacement. Leave the admin and common directories and Git admin identifier intact. Verify that only the affected pane stays stopped and reports the checkout directory identity mismatch.
+- [ ] Pause one queued resume after layout restoration and replace its worktree at the saved path before launch-time verification. On release, verify that the affected agent never starts and the other pane resumes. In a separate run, replace the path after launch-time verification but before spawn. The agent either stays stopped or starts in the verified directory. Verify the child's actual working directory if it starts.
 - [ ] `ptpython`, `ptipython`, `htop`, `lazygit` and `duckdb` restart fresh in the right directory, Python environment and database file.
 - [ ] Popups (scratch terminal, lazygit, pickers), the `Prefix+e` scrollback editor and Git commit editors do not come back and do not overwrite a project's `Session.vim`.
 - [ ] With an unchanged layout, pane history returns. Returned screen text is not counted as a resumed program.
