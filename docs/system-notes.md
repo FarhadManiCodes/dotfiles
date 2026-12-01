@@ -310,7 +310,8 @@ System-level choices that aren't captured in any config file:
   enabled user unit and starts the daemon on demand. `sysup` updates it and the other
   Cargo-installed tools with `cargo install-update --all`; the `cargo-update` command itself
   is a pacman package and is updated earlier in the same run by `paru -Syu`. Its config,
-  `shpool/config.toml`, is explained in [Zsh](architecture/zsh.md).
+  `shpool/config.toml`, is explained in
+  [Zsh](architecture/zsh.md#shpool-session-environment).
 - **`git-graph` is installed with `cargo install git-graph`** and draws `glol`. The
   resulting `~/.cargo/bin/git-graph` is untracked and must be recreated on a rebuild;
   `sysup` updates it with `cargo install-update --all`.

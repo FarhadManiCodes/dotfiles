@@ -49,21 +49,6 @@ Closing the terminal detaches; use `attach` or Mod+A to reconnect. Ctrl+C in `sy
 running step or stops the run, see [Ctrl-C in sysup](#ctrl-c-in-sysup). Reload `~/.zshrc` in shells
 already open after changing these functions.
 
-shpool starts a session's shell from a cleared environment. `shpool/config.toml` adds
-`WAYLAND_DISPLAY`, `NIRI_SOCKET`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to the four
-variables shpool 0.11.7 forwards by default (`TERM`, `DISPLAY`, `LANG`, `SSH_AUTH_SOCK`).
-Without `WAYLAND_DISPLAY`, Neovim in a session finds no clipboard provider, and `sysup`'s
-Neovim health check reported it (2026-12-01). The attaching client reads the file on each
-run, so the daemon needs no restart. A session takes the values when it is created. One
-opened by `keep` or `lg` (both use `--cmd`) keeps them until it exits, while a plain shell
-session refreshes them from the client at a later prompt after each reattach. A client
-without the Wayland and niri variables, such as a text console, creates a session without
-them; it still passes its own `XDG_SESSION_TYPE` (`tty`). `SSH_TTY` is not listed because
-sshd is disabled here; Neovim uses it to select OSC 52 (`nvim/lua/config/options.lua`).
-shpool reads `$XDG_CONFIG_DIR/shpool` rather than `$XDG_CONFIG_HOME/shpool`, so the link
-only works while `XDG_CONFIG_HOME` is `~/.config`, as it is here; `install.sh` links under
-`XDG_CONFIG_HOME`.
-
 `sysup --test-tools` (`sysup/tool-tests.zsh`) runs the suites of mathunicode, paper-refinery and
 audio_text (the dictate project) in `~/projects` with `uv run --isolated --upgrade`: a throwaway
 environment on the newest allowed dependencies, because the projects' own `uv.lock` pins their
@@ -115,6 +100,33 @@ rechecked on 0.10.0) rather than observed:
   not warn. Read the output above if a rule looks stale.
 - The `gh` skill and the global `ctx7` package are not recreated by `install.sh`. On a rebuilt
   machine neither exists until reinstalled, and every `sysup` ends "with warnings" until then.
+
+## shpool session environment
+
+shpool starts a session's shell from a cleared environment: of the attaching client's
+variables, 0.11.7 passes on only `TERM`, `DISPLAY`, `LANG` and `SSH_AUTH_SOCK`.
+`shpool/config.toml` adds the desktop variables, so a session behaves like a terminal in
+the niri session.
+
+- **Variables:** `WAYLAND_DISPLAY`, `NIRI_SOCKET`, `XDG_CURRENT_DESKTOP` and
+  `XDG_SESSION_TYPE`. Without `WAYLAND_DISPLAY`, Neovim in a session finds no clipboard
+  provider, and `sysup`'s Neovim health check reported it (2026-12-01). `SSH_TTY` is not
+  listed because sshd is disabled here; Neovim uses it to select OSC 52
+  (`nvim/lua/config/options.lua`).
+- **Loading:** the attaching client reads the file on each run, so the daemon needs no
+  restart. shpool reads `$XDG_CONFIG_DIR/shpool`, not `$XDG_CONFIG_HOME/shpool`, so the link
+  works only while `XDG_CONFIG_DIR` is unset and `XDG_CONFIG_HOME` is `~/.config`, as here;
+  `install.sh` links under `XDG_CONFIG_HOME`.
+- **At creation:** a session takes the values when it is created. A client without the
+  Wayland and niri variables, such as a text console, creates a session without them; it
+  still passes its own `XDG_SESSION_TYPE` (`tty`).
+- **`keep` and `lg`** (both use `--cmd`) keep their values until the session exits.
+  `NIRI_SOCKET` embeds niri's PID, so it goes stale in a surviving session after niri
+  restarts or you log in again; `niri msg` then fails there. Kill and recreate the session.
+- **Plain shell sessions** refresh from the client at a later prompt after each reattach,
+  but only the variables the new client supplies: the others keep their old values. A
+  reattach from a text console leaves the old Wayland values next to
+  `XDG_SESSION_TYPE=tty`.
 
 ## Ctrl-C in sysup
 

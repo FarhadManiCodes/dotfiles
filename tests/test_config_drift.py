@@ -541,12 +541,17 @@ pacman() { if [[ $1 == -Qlq ]]; then printf '/etc/a\n'; else printf 'Name : a\n'
         self.env["HOME"] = str(self.root / "home")
         live = self.root / "live"
         (live / "shpool").mkdir(parents=True)
-        self.write("shpool/config.toml", "forward_env = []")
+        target = self.write("shpool/config.toml", "forward_env = []")
         self.write("tracked", "shpool/config.toml\n")
         setup = 'git() { cat "$df_dir/tracked"; }'
+        link = live / "shpool" / "config.toml"
         self.assertIn(
-            "missing expected symlink",
+            f"missing expected symlink: {link}",
             self.run_check("check_symlink_integrity", setup),
+        )
+        link.symlink_to(target)
+        self.assertIn(
+            "COUNTS 0 0", self.run_check("check_symlink_integrity", setup)
         )
 
     def test_hidden_bash_helper_is_not_an_expected_link(self):
