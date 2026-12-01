@@ -1126,5 +1126,12 @@ dynamically (e.g. cmdline)`. blink.cmp prints it unconditionally
 (`lua/blink/cmp/health.lua`; v1.10.2 and the upstream `v1` and `main` branches on
 2026-12-01), so no source setting removes it. In this config `cmdline` is listed as disabled
 because a function chooses the command-line sources and returns none without an open command
-line; `snippets` and `omni` are not in any source list. The warning is expected and should
-not be re-raised as a finding. Revisit if blink.cmp makes it conditional or informational.
+line; `snippets` and `omni` are in no source list; and once papis.nvim has loaded, its
+`papis` provider appears too, deliberately left out of every list
+(`nvim/lua/config/completion.lua`). None of these is a finding, and the warning should not
+be re-raised.
+
+- **Fix:** none; the message is not configurable.
+- **Recheck:** on a blink.cmp upgrade, rerun `:checkhealth blink.cmp` and read
+  `report_sources` in `lua/blink/cmp/health.lua`; revisit if the warning becomes conditional
+  or informational.
