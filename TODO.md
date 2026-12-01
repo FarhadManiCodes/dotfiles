@@ -24,7 +24,7 @@ Off-machine backup remains deferred.
 | 3c. Firefox containers | **Closed 2026-09-16, no action** | — |
 | 5. Move useful study-library books into papis | Open 2026-09-27 | User picks the books |
 | 7. Router drops wifi every ~8 h | Found 2026-09-29 | Check the router's schedule |
-| 8. Battery alarm wakes the laptop at 5% | Found 2026-09-29 | Decide whether to keep the wake |
+| 8. Hibernate at critical battery | Requested 2026-12-01 | Verify disk-backed resume, then choose a safe trigger and threshold |
 | 10. Evaluate pv, entr and strace | Open 2026-10-02 | Audit usefulness, overlap and dependency cost |
 | 11. Install qalc and VisiData for the study books | qalc installed 2026-10-04 | Install VisiData with `uv tool`, then try both |
 | 12. Python venv for the study-book experiments | Open 2026-10-03 | Pick which venv, then install |
@@ -201,7 +201,7 @@ changes. It is the router's behaviour, so there is nothing to change on this mac
 journalctl -u iwd --since -7d | grep 'from_ap: true'   # the router's drops; resume drops say false
 ```
 
-## 8. The battery alarm wakes the laptop from sleep at 5%
+## 8. Hibernate at critical battery
 
 Found while redoing `power-notify` (2026-09-29). The firmware's battery alarm (`BAT0/alarm`,
 3791000 µWh = 5%) makes the kernel wake a suspended laptop when the charge crosses it:
@@ -211,10 +211,70 @@ default, with or without `power-notify`. There is no hibernation here (swap is z
 so the wake has nothing to save: in a bag it only shows the danger notice to nobody, and
 lid-closed re-suspend after this kind of wake was not tested.
 
-The knob is the battery device's wakeup setting,
-`/sys/devices/pci0000:00/0000:00:14.3/PNP0C09:00/PNP0C0A:00/power/wakeup` (now `enabled`),
-set to `disabled` by a root udev rule. Untested whether that stops this wake. Decide whether
-to keep the wake; the alarm itself should stay, since `power-notify` reads it for 5%.
+Keep the battery device's wakeup setting
+(`/sys/devices/pci0000:00/0000:00:14.3/PNP0C09:00/PNP0C0A:00/power/wakeup`) enabled
+so the firmware alarm can wake the suspended laptop for hibernation. Keep the 5% alarm
+during testing. `power-notify` also reads it.
+
+**Requested 2026-12-01.** Hibernate automatically on critically low battery to preserve the
+session, including when the laptop reaches the threshold while suspended with the lid closed.
+
+**To investigate.** Choose encrypted disk-backed swap (for example a LUKS resume device, so the hibernation image does not land on unencrypted disk) and verify a manual hibernate/resume with the
+current Btrfs and GRUB setup first. Then check whether the existing 5% firmware wake leaves
+enough charge to write the hibernation image under a realistic workload. Choose the automatic
+trigger and threshold from that evidence, including the path while the laptop is awake.
+
+**Acceptance criteria.** A controlled low-battery test while awake and one while suspended
+with the lid closed both hibernate on battery at the proposed threshold. Under a realistic
+workload, verify that the available charge leaves a margin to complete the image write
+before battery cutoff. In each test, connect AC and power on the laptop, then verify that
+the session resumes. Recheck AC immediately before submitting the hibernation request.
+Cancel the pending action if AC is present at that point, including after a wake from
+suspend. Once the system accepts the request, let hibernation finish even if AC is
+connected during the image write. After cancellation, re-arm when AC is disconnected
+and check the battery and sleep inhibitors immediately. At critical charge, submit one
+request if sleep is allowed. If an inhibitor still blocks sleep, defer the request until
+it clears and recheck AC and battery state then. The trigger stays armed for future crossings.
+
+Arrange to observe the outcome before submitting each hibernation request. Follow the
+queued operation through its systemd job and service result. If it fails while the
+machine is still on critical battery, log the failure and request an orderly shutdown
+when permitted. Establish protection against competing sleep requests as part of the
+failed job's transition to shutdown. It must already be in force as the hibernation
+job ends and stay in force through acceptance of shutdown. The
+[power menu](docs/architecture/niri.md#power-menu-shutdown-protection) documents the
+sleep, idle and lid-switch protections to preserve during the handoff. Recheck AC before
+submitting shutdown, respect existing inhibitors and release the handoff's protection
+on cancellation or failure. Keep automatic hibernation disabled until the transition
+can be demonstrated on this system.
+
+Test two failures after submission succeeds. In one, the hibernation service fails before
+the image write starts. In the other, the image write fails and returns control while
+power is available. Verify that each failure is logged and the laptop completes orderly
+shutdown before battery cutoff, including with the lid closed. Validate enough reserve
+at the chosen threshold for a failed attempt followed by shutdown. Run separate tests
+with a lid-triggered and an explicit suspend request arriving as the failed hibernation
+job ends, before any follow-up handler can acquire protection. Verify that the machine
+completes shutdown without entering suspend.
+
+Handle a request rejected before the image write starts. Log the rejection and issue a
+critical notification explaining why hibernation was blocked and asking the user to
+connect AC. If a sleep inhibitor caused the rejection, defer automated power-state changes
+until it clears. On clearance, recheck AC and battery state and retry once if the machine
+is still on battery at critical charge. For other rejections, use the same protected
+shutdown handoff if permitted. If the retry is rejected or shutdown is blocked or fails,
+report the blocked state and wait for the next re-arm event. Cancel a pending retry or
+shutdown if AC returns before submission.
+
+Test a rejection with a held sleep inhibitor. Verify that the inhibitor stays in effect,
+the warning is delivered, and no retry or fallback runs while it is held. Release it and
+observe one retry on critical battery. If that retry is rejected, verify that subsequent
+battery updates do not trigger another attempt. Repeat with AC connected before release
+and observe that the pending retry is cancelled. Then test unplugging AC again while
+charge is still critical and the same inhibitor is held. Verify that re-arming sends
+no request while blocked and that releasing the inhibitor allows exactly one request.
+Also inject a rejection unrelated to inhibitors and verify that the laptop completes
+the permitted shutdown.
 
 ## 10. Evaluate pv, entr and strace
 
@@ -517,7 +577,7 @@ path is chosen, with no heavy dependency pulled in.
 
 **Plan:** add a final, report-only step beside the `.pacnew` report, with three outputs:
 
-1. Reboot notice when `/usr/lib/modules/$(uname -r)` is gone or no longer owned by a package. This machine installs both `linux` and `linux-lts`; only the running one matters.
+1. Report that the running kernel is stale when `/usr/lib/modules/$(uname -r)` is gone or no longer owned by a package. Surface known boot problems from the transaction diagnostics. Leave the reboot decision to a separate bootability check.
 2. Log-out-and-back-in notice when niri or one of its login helpers runs a deleted binary from one of the checked paths below: the foot server, swaybg, the polkit agent, `wl-paste --watch`, wlsunset (the `spawn-at-startup` lines in `niri/config.kdl`). They have no unit, so only a re-login restarts them.
 3. Informational list of the user's other processes with a deleted binary from one of the checked paths, such as the rclone mounts, the shpool daemon, swayidle or mako, naming the user unit to restart when the process belongs to one (`systemctl --user restart swayidle` costs nothing, a re-login closes every window).
 
@@ -527,7 +587,7 @@ path is chosen, with no heavy dependency pulled in.
 - Root-owned processes need `sudo` to inspect (`/proc/<pid>/exe` is unreadable). Decide whether the notice stays user-only plus the kernel, which needs no extra prompt, or whether one `sudo` read is acceptable. `sysup` already avoids a sudo prompt on every run (`_sysup_fwupd_refresh_if_stale` refreshes only stale metadata); a notice that adds one each run would undo that. paru's `SudoLoop` keeps sudo alive only while paru runs, so a read after the later steps will usually prompt again.
 - Check only the paths an update replaces: `/usr/` for `paru`, plus the folders `sysup`'s own steps write to — `~/.cargo/bin` (`cargo install-update`, Herdr; `shpool.service` runs `%h/.cargo/bin/shpool`), `~/.local/bin` and `~/.local/share/uv/tools` (`uv tool upgrade`), and `~/.local/share/claude/versions` (`claude update`). Ignore every other deleted path and `memfd:` mappings, or the list will carry false positives. Do not filter out browser processes: on 2026-11-07 Firefox ran 18 processes, the sandboxed ones chrooted but with a readable `exe` of `/usr/lib/firefox/firefox`, and all 430 of their deleted mappings were `memfd:` (mostly `mozilla-ipc`), so the path filter alone left zero false hits, while a browser filter would hide the main process that needs the restart.
 - Group processes that run the same deleted file into one line ("`/usr/lib/firefox/firefox` (17 processes)"), so a Firefox update gives one or two lines, not 18. The update case itself (Firefox running while paru replaces it) is not yet observed; check it against the first real Firefox update.
-- Check replaced shared libraries too, not only `/proc/<pid>/exe`: most updates (glibc, OpenSSL, Mesa, Qt) replace libraries, and a running process keeps the old one loaded with a current-looking `exe`. Read `/proc/<pid>/maps` (readable for the same processes) for file-backed mappings marked `(deleted)` in the checked paths, as Debian's `needrestart` does. After a glibc update about 40 processes match, so above a threshold summarize ("N processes use replaced libraries; log out and back in or reboot") and list only services with their units.
+- Check replaced shared libraries too, not only `/proc/<pid>/exe`: most updates (glibc, OpenSSL, Mesa, Qt) replace libraries, and a running process keeps the old one loaded with a current-looking `exe`. Read `/proc/<pid>/maps` (readable for the same processes) for file-backed mappings marked `(deleted)` in the checked paths, as Debian's `needrestart` does. After a glibc update about 40 processes match, so above a threshold summarize ("N processes use replaced libraries; log out and back in") and list only services with their units.
 - Classification, designed when building against fixtures, not here. Goal: each stale process gets one piece of advice: restart a unit, log out and back in, restart an app, or restart a program in the terminals. Known traps, checked live 2026-11-08 unless noted:
   - niri itself runs as `session.slice/niri.service`. A "`.service` names its unit" rule would advise `systemctl --user restart niri.service`, which ends the session; niri needs a re-login.
   - Every niri spawn gets an `app-niri-<name>-<pid>.scope`, but `<name>` is `sh` for `spawn-sh-at-startup` and for key bindings that spawn `sh -c` (the foot server is `app-niri-sh-1747.scope`, swaybg `app-niri-sh-1753.scope`), and the wob startup line runs `sleep` and never execs. Neither the name nor the command line alone separates login helpers from key-bound commands.
@@ -535,10 +595,31 @@ path is chosen, with no heavy dependency pulled in.
   - The tmux server needs `tmux kill-server`, not a new terminal: Mod+Return runs `footclient tmux new-session -A -s main`, which reattaches to the old server (from `niri/config.kdl`, not observed).
   - An app started through a launcher (fuzzel, papis-fuzzel) lives in the launcher's scope after the launcher exits, so the scope's main PID may be gone (not observed: no such scope was running).
 - A Claude Code session one version behind is not reported, by design: `claude update` leaves the old file in `~/.local/share/claude/versions` (and `claude-prune` keeps one older version), so the session runs from an intact file and nothing breaks. Only a session whose version prune has deleted shows as `(deleted)` and gets listed.
-- Ctrl-C handling, the `_sysup_skipped` bookkeeping and the existing `try`/`always` structure must keep working; the step runs even after an earlier failure only if that matches how `_sysup_pacnew` is reached today.
+- Preserve Ctrl-C handling, `_sysup_skipped` bookkeeping and the existing `try`/`always` structure. Run the notice wherever `_sysup_pacnew` is reached today, including when `paru` fails after a system transaction.
+- Keep the kernel status independent of the current transaction diagnostics. Surface
+  their initramfs warnings even if the package transaction completed. If the diagnostics
+  are unavailable or incomplete, say so. The kernel notice reports the running release
+  and module status. It leaves bootability and reboot advice to the separate check.
 - Related to item 26, which asks whether earlier steps can replace what later steps need. This item is only about the end-of-run report; keep them separate.
 
-**Acceptance criteria:** with isolated `/proc`, `/usr/lib/modules` and package-ownership fixtures, the notice is silent when the kernel and processes are current; names the reboot when the running kernel's module directory is missing; names a replaced niri, foot server or `wl-paste` started at login as a re-login, never as `systemctl --user restart niri.service`; lists a replaced Firefox opened by key binding as an app to restart; reports a replaced zsh inside the foot server's scope as a terminal program, not an app; lists a replaced swayidle with `swayidle.service` rather than as a re-login; reports a process whose `maps` holds a deleted `libc.so.6` while ignoring `memfd:` and `/dev/shm` mappings; summarizes instead of listing when many processes match; prints one line for a Firefox main process and its children on the same deleted binary; lists a replaced rclone mount without restarting it; lists a replaced `~/.cargo/bin/shpool` with `shpool.service` as the unit to restart; ignores a deleted path outside the checked paths, such as a temp file; and still prints something useful when `/proc` entries are unreadable. It must never call `systemctl restart` or `kill`, and calls `sudo` only if the decision above allows one read. Run the focused sysup tests. Then, right after one real `sysup`, list the user's processes whose executable is a deleted file in the checked paths (`/proc/<pid>/exe`, same path filter as the notice); the notice must name exactly those. It must also say that some of the user's own processes could not be checked (`systemd --user`, `sd-pam`, `gpg-agent` and `scdaemon` mark themselves non-dumpable, so their `exe` is unreadable without sudo) instead of skipping them silently; if nothing is stale it prints only that note. This live check reads `/proc` the way the notice does, so it proves filtering and reporting on real data, not the notice's blind spots; the fixtures are the proof. A snapshot taken before the run would miss what the run replaces, and grepping for `deleted` without the path filter also matches `memfd:`, `/dev/shm` and `/etc/ld.so.cache` entries.
+**Acceptance criteria:** with isolated `/proc`, `/usr/lib/modules`, package-ownership and transaction-diagnostic fixtures, the notice is silent when the kernel and processes are current; reports a stale running kernel when its module directory is missing; names a replaced niri, foot server or `wl-paste` started at login as a re-login, never as `systemctl --user restart niri.service`; lists a replaced Firefox opened by key binding as an app to restart; reports a replaced zsh inside the foot server's scope as a terminal program, not an app; lists a replaced swayidle with `swayidle.service` rather than as a re-login; reports a process whose `maps` holds a deleted `libc.so.6` while ignoring `memfd:` and `/dev/shm` mappings; summarizes instead of listing when many processes match; prints one line for a Firefox main process and its children on the same deleted binary; lists a replaced rclone mount without restarting it; lists a replaced `~/.cargo/bin/shpool` with `shpool.service` as the unit to restart; ignores a deleted path outside the checked paths, such as a temp file; and still prints something useful when `/proc` entries are unreadable. It must never call `systemctl restart` or `kill`, and calls `sudo` only if the decision above allows one read. Run the focused sysup tests. Then, right after one real `sysup`, list the user's processes whose executable is a deleted file in the checked paths (`/proc/<pid>/exe`, same path filter as the notice); the notice must name exactly those. It must also say that some of the user's own processes could not be checked (`systemd --user`, `sd-pam`, `gpg-agent` and `scdaemon` mark themselves non-dumpable, so their `exe` is unreadable without sudo) instead of skipping them silently; if nothing is stale it prints only that note. This live check reads `/proc` the way the notice does, so it proves filtering and reporting on real data, not the notice's blind spots; the fixtures are the proof. A snapshot taken before the run would miss what the run replaces, and grepping for `deleted` without the path filter also matches `memfd:`, `/dev/shm` and `/etc/ld.so.cache` entries.
+
+**Partial-update acceptance cases:** Use an isolated `pacman.log`, module and package
+fixtures, and a stubbed `paru`. In each case the kernel package upgrade removes
+the running kernel's module directory, and a later AUR build fails. Verify that `sysup`
+runs diagnostics, reports the stale running kernel, skips the later uv/cargo/herdr
+steps, and returns the original nonzero `paru` status.
+
+- With a successful initramfs build, verify that the notice reports kernel status without
+  recommending reboot or claiming the next boot is ready.
+- With a completed package transaction and a failed initramfs build, verify that the
+  existing diagnostics warn about the build failure alongside the kernel status.
+- With unavailable transaction diagnostics, verify that their unavailability is reported
+  alongside the kernel status.
+
+Use the Omarchy reference for running diagnostics after an AUR failure. Preserve `sysup`'s
+existing behavior of stopping after diagnostics and returning the original nonzero `paru`
+status. [Omarchy commit `8f3b58966`](https://github.com/basecamp/omarchy/commit/8f3b589668e00cb9dda6bfa220e183afc269cd3c)
 
 **Scope:** planning only; this TODO does not change `sysup`, restart the rclone mounts or install packages.
 
@@ -629,9 +710,38 @@ short after a large update.
 
 **Omarchy finding:** Searching for `fantasi` matched any Hyprland window class or title containing that word, so a window that merely mentioned Fantasi could receive focus. The agents panel now passes the anchored pattern `^fantasi$` to `bin/omarchy-launch-or-focus`. The helper focuses the address of the first matching window or launches the app if none matches. Two windows with the same class or title can still match. [Omarchy commit `0558c72c4`](https://github.com/basecamp/omarchy/commit/0558c72c416fd08f3daa06bf6a6c21b27f1543a5)
 
-**Local approach to investigate:** Identify the originating Niri window when the notification is sent, then carry its window ID into the action. Check where the sender can reliably get that ID, including when another window already has focus. If the window is closed or the compositor session has changed, leave focus where it is. Use the existing Mako action path without adding a persistent service.
+**Local approach to investigate:** Identify the originating Niri window when the notification
+is sent, then carry its window ID and a compositor-instance identifier into the action.
+Check where the sender can reliably get both, including when another window already has
+focus. Use an identifier that changes on every Niri start, such as a startup token tied to
+the live Niri IPC endpoint. Verify the instance before registering an action and again
+before focusing. If the window is closed or the instance differs or cannot be verified,
+leave focus where it is. Use the existing Mako action path without adding a persistent service.
 
-**Acceptance criteria:** With two Foot windows sharing an app ID and title on different workspaces, a notification sent from either window returns to that window even if focus has since moved. With the sender closed, clicking leaves focus where it is.
+For overlapping clicks, investigate a generation counter in a file under `$XDG_RUNTIME_DIR`
+keyed by that compositor-instance identifier. Confirm that the Mako action path can
+provide a shared receive point that sees actions in click order across notifications.
+At that point, assign and publish each action's generation under the lock before dispatching
+its handler. Run the window lookup outside the lock. Take the same lock again to verify
+that the generation is still current and that the focus request targets the verified Niri
+instance. Hold the lock through Niri's reply.
+
+**Acceptance criteria:** With two Foot windows sharing an app ID and title on different
+workspaces, a notification sent from either window returns to that window even if focus has
+since moved. With the sender closed, clicking leaves focus where it is.
+
+For two overlapping “Return to sender” actions, the second click takes precedence. In one
+test, let the shared receiver publish the first generation, then pause the first handler
+before its lookup begins and deliver the second click. In another test, delay the first
+lookup result. In both tests, let the second action focus its window before releasing the
+first handler. Verify that the first handler sends no focus request after release and that
+focus stays on the second window.
+
+Restart Niri in a test session that reuses the Wayland display name and runtime directory.
+Retain an old notification action and its generation state as fixtures across the restart.
+Invoking that action leaves focus and the new instance's generation unchanged, even if the
+old window ID now names another window. A notification from the new instance still returns
+focus to its sender.
 
 ## 34. Check the panel blanks again after a media key on the lock screen
 
