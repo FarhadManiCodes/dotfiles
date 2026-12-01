@@ -115,6 +115,7 @@ simple_configs=(
   bat/config
   starship.toml
   foot/foot.ini
+  shpool/config.toml
   git/config
   git/ignore
   lazygit/config.yml
