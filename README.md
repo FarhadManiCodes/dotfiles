@@ -132,6 +132,7 @@ dotfiles/
 │
 ├── niri/config.kdl         # Window manager
 ├── foot/foot.ini
+├── shpool/config.toml      # Desktop variables forwarded into new shell sessions
 ├── swaylock/config
 ├── mako/config
 ├── wireplumber/            # Audio session rules (idle mic closes after 1 s)

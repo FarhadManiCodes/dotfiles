@@ -49,6 +49,16 @@ Closing the terminal detaches; use `attach` or Mod+A to reconnect. Ctrl+C in `sy
 running step or stops the run, see [Ctrl-C in sysup](#ctrl-c-in-sysup). Reload `~/.zshrc` in shells
 already open after changing these functions.
 
+shpool starts a session's shell from a cleared environment. `shpool/config.toml` adds
+`WAYLAND_DISPLAY`, `NIRI_SOCKET`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to the four
+variables shpool 0.11.7 forwards by default (`TERM`, `DISPLAY`, `LANG`, `SSH_AUTH_SOCK`).
+Without `WAYLAND_DISPLAY`, Neovim in a session finds no clipboard provider, and `sysup`'s
+Neovim health check reported it (2026-12-01). The attaching client reads the file on each
+run, so the daemon needs no restart. A session takes the values when it is created: one
+opened by `keep` or `lg` keeps them until it exits, and one created from a client without
+them, such as a text console, does not get them. `SSH_TTY` is not listed because sshd is
+disabled here; Neovim uses it to select OSC 52 (`nvim/lua/config/options.lua`).
+
 `sysup --test-tools` (`sysup/tool-tests.zsh`) runs the suites of mathunicode, paper-refinery and
 audio_text (the dictate project) in `~/projects` with `uv run --isolated --upgrade`: a throwaway
 environment on the newest allowed dependencies, because the projects' own `uv.lock` pins their
