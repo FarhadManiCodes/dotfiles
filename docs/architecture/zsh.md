@@ -54,10 +54,15 @@ shpool starts a session's shell from a cleared environment. `shpool/config.toml`
 variables shpool 0.11.7 forwards by default (`TERM`, `DISPLAY`, `LANG`, `SSH_AUTH_SOCK`).
 Without `WAYLAND_DISPLAY`, Neovim in a session finds no clipboard provider, and `sysup`'s
 Neovim health check reported it (2026-12-01). The attaching client reads the file on each
-run, so the daemon needs no restart. A session takes the values when it is created: one
-opened by `keep` or `lg` keeps them until it exits, and one created from a client without
-them, such as a text console, does not get them. `SSH_TTY` is not listed because sshd is
-disabled here; Neovim uses it to select OSC 52 (`nvim/lua/config/options.lua`).
+run, so the daemon needs no restart. A session takes the values when it is created. One
+opened by `keep` or `lg` (both use `--cmd`) keeps them until it exits, while a plain shell
+session refreshes them from the client at a later prompt after each reattach. A client
+without the Wayland and niri variables, such as a text console, creates a session without
+them; it still passes its own `XDG_SESSION_TYPE` (`tty`). `SSH_TTY` is not listed because
+sshd is disabled here; Neovim uses it to select OSC 52 (`nvim/lua/config/options.lua`).
+shpool reads `$XDG_CONFIG_DIR/shpool` rather than `$XDG_CONFIG_HOME/shpool`, so the link
+only works while `XDG_CONFIG_HOME` is `~/.config`, as it is here; `install.sh` links under
+`XDG_CONFIG_HOME`.
 
 `sysup --test-tools` (`sysup/tool-tests.zsh`) runs the suites of mathunicode, paper-refinery and
 audio_text (the dictate project) in `~/projects` with `uv run --isolated --upgrade`: a throwaway

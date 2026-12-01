@@ -537,6 +537,18 @@ pacman() { if [[ $1 == -Qlq ]]; then printf '/etc/a\n'; else printf 'Name : a\n'
             self.run_check("check_symlink_integrity", "git() { return 1; }"),
         )
 
+    def test_shpool_config_is_an_expected_link(self):
+        self.env["HOME"] = str(self.root / "home")
+        live = self.root / "live"
+        (live / "shpool").mkdir(parents=True)
+        self.write("shpool/config.toml", "forward_env = []")
+        self.write("tracked", "shpool/config.toml\n")
+        setup = 'git() { cat "$df_dir/tracked"; }'
+        self.assertIn(
+            "missing expected symlink",
+            self.run_check("check_symlink_integrity", setup),
+        )
+
     def test_hidden_bash_helper_is_not_an_expected_link(self):
         self.env["HOME"] = str(self.root / "home")
         (self.root / "live").mkdir()
