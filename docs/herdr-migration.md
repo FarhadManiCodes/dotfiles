@@ -30,7 +30,7 @@ Implementation milestones and acceptance criteria: `docs/herdr-implementation.md
 - **`[worktrees]`:**
   - `directory = "~/.local/share/herdr/worktrees"` (XDG-clean path instead of `~/.herdr/worktrees`)
 - **`[session]` & `[experimental]`:**
-  - `resume_agents_on_restore = true`
+  - `resume_agents_on_restore = false` through the Milestone 2 cutover. Enable native auto-resume only when Milestone 3's deployment gate can enforce the per-pane guard for the executable used at every server start, including after updates and rollbacks.
   - `startup_per_agent_delay_ms = 100`
   - `experimental.pane_history = true` (persists recent pane screen history across full server restarts, replacing the screen-history part of `tmux-resurrect`; upstream replays it only when the restored layout exactly matches the saved one, so a changed layout can come back without history; does not relaunch ordinary programs or restore editor sessions)
 - **`[advanced]`:**
@@ -48,9 +48,10 @@ Implementation milestones and acceptance criteria: `docs/herdr-implementation.md
 - **All temporary popup instances are excluded from restoration — agreed:** This applies to tools as well as editors, including the popup scratch terminal, lazygit popup and temporary pickers/menus. Restore eligible ordinary persistent panes/tabs only; do not turn temporary popup activity into a persistent task on restart.
   - This also applies to the proposed temporary fzf split pane in Step 9: its temporary purpose does not become persistent merely because it uses a normal split instead of a floating popup. Establish and test exclusion from restart recovery rather than assuming native pane snapshots omit it.
 - **Agents — agreed basic scope:** Automatically resume supported conversations for **OpenCode, Claude Code and Codex** through their existing Herdr integrations. All three report current integrations on this machine as of the review. Verify native resume behavior and document the integration prerequisite for rebuilds. Preserve current hooks/configuration; custom hooks, dashboards, orchestration and broader agent recovery architecture belong to the separate future agentic-layer design session.
+  - Milestone 3 defines guarded auto-resume for regular Git checkouts and linked worktrees. Use manual resume for other directory layouts and whenever the live deployment cannot enforce the guard.
 - **Other tools — accepted first version:** Reopen `ptpython`, `ptipython`, `htop`, `lazygit` and `duckdb` in eligible persistent panes/tabs, corresponding to the current tmux-resurrect process list. Fresh processes in the correct project directory, Python environment and saved database are acceptable for now. Restoring Python variables, an in-memory DuckDB database or other application memory is deferred; no mechanism for that is selected or promised. The relaunch mechanism still needs design and testing, including how to recover the required environment/database launch context. Temporary popup instances are excluded under the rule above.
 - **Implementation coordination:** Recovery (Milestone 3), layouts (Milestone 5) and C++ tools (Milestone 6) must use compatible conventions for project association and editor lookup, including after pane IDs change. The first milestone needing those conventions establishes and documents them; later milestones reuse them and declare any implementation prerequisites. Recovery and the temporary fzf pane (Milestone 7) must also agree on how temporary panes are excluded. Whichever lands later verifies their combined restart behavior, alongside regression checks for affected earlier milestones. This coordination does not expand the agentic-layer scope.
-- **Implementation remains unresolved:** These requirements are not provided by the draft TOML alone. Built in Milestone 3. It does not block the switch: until then, a full restart restores layout and directories; with `experimental.pane_history = true`, saved screen history may return only when the restored layout exactly matches the saved one. Herdr already tries to resume agents (`resume_agents_on_restore` is on from Milestone 1, unproven until Milestone 3); editors and other tools are not relaunched.
+- **Implementation remains unresolved:** Milestone 3 adds restart recovery. The daily launcher switches at Milestone 2. Until guarded recovery is available, a full restart restores layout and directories, and users reopen agents, editors and other tools manually. With `experimental.pane_history = true`, saved screen history may return only when the restored layout exactly matches the saved one.
 
 ### Step 3: UI Chrome, Sidebar, Tab Bar, Clock & Notifications (`[ui]`)
 - **Sidebar:**
@@ -216,7 +217,7 @@ manifest_check = true
 directory = "~/.local/share/herdr/worktrees"
 
 [session]
-resume_agents_on_restore = true
+resume_agents_on_restore = false
 startup_per_agent_delay_ms = 100
 
 [experimental]
