@@ -128,6 +128,7 @@ check_symlink_integrity() {
           mako/config | vifm/vifmrc | vifm/colors/catppuccin-mocha.vifm | \
           vifm/colors/zenburn-rich.vifm | tridactyl/tridactylrc | fuzzel/fuzzel.ini | bat/config | \
           starship.toml | foot/foot.ini | git/config | git/ignore | lazygit/config.yml | \
+          shpool/config.toml | \
           sioyek/prefs_user.config | sioyek/keys_user.config | \
           clangd/config.yaml | spotify-player/theme.toml | ccache/ccache.conf | wob/wob.ini | wob/playback.ini | \
           latexmk/latexmkrc | mimeapps.list | papis/config | containers/containers.conf | \

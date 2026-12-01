@@ -1,0 +1,11 @@
+# shpool starts a session's shell from a cleared environment: of the attaching
+# client's variables it passes on only TERM, DISPLAY, LANG and SSH_AUTH_SOCK.
+# This list adds the Wayland/niri session variables; without WAYLAND_DISPLAY,
+# wl-copy and Neovim's clipboard do not work in a session.
+# See docs/architecture/zsh.md.
+forward_env = [
+  "WAYLAND_DISPLAY",
+  "NIRI_SOCKET",
+  "XDG_CURRENT_DESKTOP",
+  "XDG_SESSION_TYPE",
+]
