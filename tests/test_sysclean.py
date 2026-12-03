@@ -456,7 +456,7 @@ fi
 
     def test_each_threshold_is_reported(self):
         spare = self._run_nvme(self.HEALTH % ("true", 0, 5, 3, 0))
-        self.assertIn("spare capacity 5% is below", spare)
+        self.assertIn("spare 5% is below", spare)
         worn = self._run_nvme(self.HEALTH % ("true", 0, 90, 80, 0))
         self.assertIn("80% of rated write endurance used", worn)
         media = self._run_nvme(self.HEALTH % ("true", 0, 90, 3, 7))
