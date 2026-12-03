@@ -8,6 +8,7 @@ _sysup_bgutil() (
   trap - EXIT INT TERM
   [[ -z ${_lockfd:-} ]] || exec {_lockfd}>&- # a leftover child must not keep sysup's lock held
   local helper_dir=${1:-"$HOME/.local/share/bgutil-pot"}
+  local helper_js=$helper_dir/server/build/generate_once.js
   local tool_dir plugin_version current_version changes stage built_version old
 
   if [[ ! -e $helper_dir && ! -L $helper_dir ]]; then
@@ -32,7 +33,7 @@ _sysup_bgutil() (
     echo "!! bgutil: node and timeout are required to check the helper"
     return 1
   fi
-  current_version=$(timeout --foreground 15s node "$helper_dir/server/build/generate_once.js" --version 2>/dev/null) || current_version=""
+  current_version=$(timeout --foreground 15s node "$helper_js" --version 2>/dev/null) || current_version=""
   if [[ $current_version == $plugin_version ]]; then
     echo "    bgutil $plugin_version already matches the Python plugin"
     return 0
@@ -103,7 +104,7 @@ _sysup_bgutil() (
   else
     echo "    !! token generation NOT CHECKED — could not reach youtube.com"
     echo "       installing on the version check alone; verify when back online:"
-    echo "       node $helper_dir/server/build/generate_once.js"
+    echo "       node $helper_js"
   fi
 
   # Do not discard edits made while the release was building.
