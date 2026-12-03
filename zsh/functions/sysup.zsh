@@ -258,7 +258,7 @@ _sysup_steps() {
   _status=0
   uv tool upgrade --all || _status=$?
   if (( _status )); then
-    _sysup_note "$_status" "uv tool upgrade failed (exit $_status); tools, including yt-dlp and its token helper, may be outdated or mismatched; see the output above"
+    _sysup_note "$_status" "uv tool upgrade failed (exit $_status); see the output above"
   else
     echo "    All uv tools checked"
   fi
@@ -336,7 +336,8 @@ _sysup_steps() {
   # idempotent (skill and Claude's rule overwritten, the AGENTS.md section replaced) and with
   # --yes asks nothing while ctx7 is logged in; with no usable token it starts a browser login,
   # so each run is bounded by timeout (an external command, hence --foreground for Ctrl-C and
-  # a real ctx7 on PATH, not a function). Skipped after a failed version check or install, so one failure is one warning, not four.
+  # a real ctx7 on PATH, not a function). Skipped after a failed version check or install, so
+  # one failure is one warning, not four.
   if (( _status )); then
     echo "    skipping the ctx7 rule refresh; the version check or install did not finish"
   else
