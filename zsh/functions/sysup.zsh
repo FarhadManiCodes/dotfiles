@@ -202,7 +202,9 @@ sysup() {
       return 0
     fi
     _sysup_skipped=$_rc
-    _sysup_notes+=("skipped with Ctrl-C: the running command in ${_sysup_step}$([[ $_sysup_guard == paru ]] && print -r -- '; nothing was installed')")
+    local _skip_note="skipped with Ctrl-C: the running command in ${_sysup_step}"
+    [[ $_sysup_guard == paru ]] && _skip_note+='; nothing was installed'
+    _sysup_notes+=("$_skip_note")
     echo; echo "!! Ctrl-C: skipping the running command in ${_sysup_step} (again within 2 s stops sysup)"
     return 0
   }
