@@ -297,7 +297,7 @@ _sysclean_nvme_health() {
     # The JSON field is a decimal, so "0x${h[crit]}" mislabelled it: a
     # critical_warning of 16 printed as 0x16 when the flags are 0x10.
     ((h[crit])) && problems+=("critical warning flags set ($(printf '0x%02x' ${h[crit]}))")
-    ((h[spare] < h[spare_min])) && problems+=("available spare ${h[spare]}% is below the ${h[spare_min]}% threshold")
+    ((h[spare] < h[spare_min])) && problems+=("available spare ${h[spare]}% is below its ${h[spare_min]}% threshold")
     ((h[used] >= 80)) && problems+=("${h[used]}% of rated write endurance used")
     ((h[media])) && problems+=("${h[media]} media/data-integrity error(s)")
 
