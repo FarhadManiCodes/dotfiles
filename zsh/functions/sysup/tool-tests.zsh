@@ -9,8 +9,9 @@
 _sysup_tool_tests() {
   local outfile
   outfile=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/sysup-tool-tests.XXXXXX") || {
-    echo "!! tool tests: cannot create a temporary file in ${XDG_RUNTIME_DIR:-/tmp}; no suite ran"
-    _sysup_notes+=("tool tests could not start: no temporary file in ${XDG_RUNTIME_DIR:-/tmp}; no suite ran")
+    local why="tool tests could not start: no temporary file in ${XDG_RUNTIME_DIR:-/tmp}; no suite ran"
+    echo "!! $why"
+    _sysup_notes+=("$why")
     return 1
   }
   # always: also removed when a stopping Ctrl-C aborts the middle of a run
@@ -64,7 +65,7 @@ _sysup_tool_tests_run() {
       elif (( rc == 0 )); then
         echo "    $name: ${summary:-ran, no pytest summary}"
       elif [[ -z $summary || $rc == (4|5) ]]; then # 4, 5: pytest usage error, nothing collected
-        echo "    $name: could not run the suite (exit $rc) — nothing collected, or uv could not resolve, fetch or build"
+        echo "    $name: could not run the suite (exit $rc)"
         n=$(( ${#lines} > 15 ? -15 : 1 ))
         (( ${#lines} )) && print -r -- "${(F)lines[n,-1]}"
         unrun+=($name)
@@ -77,8 +78,9 @@ _sysup_tool_tests_run() {
     done
   } always {
     # also when a stopping Ctrl-C aborts the loop: the suites that finished must not be lost
-    (( ${#broken} )) && _sysup_notes+=("tests failed with the latest dependencies: ${(j:, :)broken}; the installed tools may be broken, see the output above")
-    (( ${#unrun} )) && _sysup_notes+=("tests could not run (timed out, nothing collected, or resolve/network/build failed): ${(j:, :)unrun}; see the output above")
+    (( ${#broken} )) &&
+      _sysup_notes+=("tests failed with the latest dependencies: ${(j:, :)broken}; see the output above")
+    (( ${#unrun} )) && _sysup_notes+=("tests could not run: ${(j:, :)unrun}; see the output above")
   }
   (( ! ${#broken} && ! ${#unrun} ))
 }
