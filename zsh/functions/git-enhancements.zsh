@@ -4,16 +4,17 @@
 # COMMIT
 # ============================================================================
 
-# This repo's commit prefixes used more than once, most used first
-# ("chore(nvim): "), then the base types for a new repo or a new kind of change.
+# This repo's commit prefixes, most recently used first ("chore(nvim): "), then
+# the base types for a new repo or a new kind of change. git log lists newest
+# first and -U keeps the first copy of each.
 _gci_prefixes() {
-  {
-    git log -200 --format=%s 2>/dev/null \
-      | grep -oE '^[a-z]+(\([^)]*\))?!?: ' \
-      | sort | uniq -c | sort -rn \
-      | awk '$1 > 1 { sub(/^ *[0-9]+ /, ""); print }'
-    print -l 'feat: ' 'fix: ' 'docs: ' 'refactor: ' 'chore: ' 'style: ' 'test: ' 'perf: '
-  } | awk '!seen[$0]++'
+  local subject MATCH MBEGIN MEND match mbegin mend
+  local -aU prefixes
+  for subject in ${(f)"$(git log -200 --format=%s 2>/dev/null)"}; do
+    [[ $subject =~ '^[a-z]+(\([^)]*\))?!?: ' ]] && prefixes+=($MATCH)
+  done
+  prefixes+=('feat: ' 'fix: ' 'docs: ' 'refactor: ' 'chore: ' 'style: ' 'test: ' 'perf: ')
+  print -l -- $prefixes
 }
 
 # Pick a prefix, then write the message in the editor with the diff below it.
