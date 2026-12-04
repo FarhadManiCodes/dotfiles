@@ -91,7 +91,8 @@ if [[ "${1:-}" == "--prune" ]]; then
 fi
 
 arg="${1:-.}"
-if [[ -f "$arg" ]]; then dir=$(cd "$(dirname "$arg")" && pwd); else dir=$(cd "$arg" 2>/dev/null && pwd) || exit 0; fi
+[[ -f $arg ]] && arg=$(dirname -- "$arg")
+dir=$(realpath -e -- "$arg" 2>/dev/null) || exit 0
 
 # --- .bib filename (a name, not bib content) --------------------------------
 bibname=$(grep -rhoP '\\(addbibresource|bibliography)\{\K[^}]+' "$dir"/*.tex 2>/dev/null | head -1)
