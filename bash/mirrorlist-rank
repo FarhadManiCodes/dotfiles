@@ -6,6 +6,7 @@
 #   mirrorlist-rank --install       # install them, keeping a .bak
 #   mirrorlist-rank -n 5 -c AT      # five fastest Austrian mirrors
 #   mirrorlist-rank --min-completion 1  # only mirrors with a perfect check record
+#   mirrorlist-rank --check [FILE]  # unhealthy mirrors in FILE (default: the live list)
 #
 # Everything stages to a temp file: never `rankmirrors | sudo tee`, which empties
 # the mirrorlist before a byte is produced, so a failed fetch leaves pacman none.
@@ -16,12 +17,32 @@ target=/etc/pacman.d/mirrorlist
 country=DE
 count=20
 min_completion=0.98
+# Select at 0.98, warn at 0.95: docs/architecture/mirrorlist-rank.md says why.
+warn_completion=0.95
+max_delay=86400 # seconds behind upstream, for selecting and for warning
 do_install=0
+do_check=0
 
 die() {
   printf 'mirrorlist-rank: %s\n' "$1" >&2
   exit 1
 }
+
+# The base url of each Server line, with the $repo/os/$arch suffix stripped.
+bases() {
+  # shellcheck disable=SC2016  # $repo is a literal pacman placeholder, not a shell variable
+  sed -n 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*//p' "$1" | sed 's/\$repo.*//' | sort -u
+}
+
+# --check is a command form of its own: the ranking options mean nothing to it.
+if [[ ${1:-} == --check ]]; then
+  if (($# > 2)) || [[ ${2-} == -* ]]; then
+    die "--check takes only an optional FILE"
+  fi
+  do_check=1
+  target=${2-$target}
+  set --
+fi
 
 while (($#)); do
   case $1 in
@@ -44,32 +65,69 @@ while (($#)); do
       do_install=1
       shift
       ;;
+    --check) die "--check must come first, with only an optional FILE after it" ;;
     -h | --help)
-      sed -n '2,8p' "$0" | sed 's/^# \?//'
+      sed -n '2,9p' "$0" | sed 's/^# \?//'
       exit 0
       ;;
     *) die "unknown argument: $1" ;;
   esac
 done
 
-command -v rankmirrors >/dev/null || die "rankmirrors not found (pacman-contrib)"
 command -v jq >/dev/null || die "jq not found"
 
 tmp=$(mktemp -d) || die "could not create a temp directory"
 trap 'rm -rf "$tmp"' EXIT
 
-# Candidates from Arch's status API, filtered here: https, IPv4, active, at most
-# 24 h behind, and answering >= min_completion of Arch's checks (sysup warns
-# below 0.95). Not Arch's score: speed from here is what this measures.
-curl -fsS --max-time 20 'https://archlinux.org/mirrors/status/json/' -o "$tmp/status" \
-  || die "could not reach archlinux.org for the mirror status — nothing was changed"
+# fetch_status SECONDS: Arch's per-mirror health, into $tmp/status. A reply
+# without a urls list fails too: empty or blank, jq reads no mirrors at all and
+# a check would pass; any other shape would mark every mirror delisted.
+fetch_status() {
+  curl -fsS --max-time "$1" 'https://archlinux.org/mirrors/status/json/' -o "$tmp/status" \
+    && jq -e '.urls | type == "array"' "$tmp/status" >/dev/null 2>&1
+}
 
-jq -r --arg cc "$country" --argjson minc "$min_completion" '
+# Prints one line per listed mirror Arch reports unhealthy; nothing means all are
+# healthy. An 8 s fetch: sysup runs this before every update.
+check_list() {
+  local -a urls
+  [[ -r $1 ]] || die "cannot read $1"
+  bases "$1" >"$tmp/listed" || die "could not read $1"
+  mapfile -t urls <"$tmp/listed"
+  ((${#urls[@]})) || die "no Server line in $1"
+  fetch_status 8 || die "no mirror status from archlinux.org"
+  jq -r --argjson minc "$warn_completion" --argjson maxd "$max_delay" '
+    (.urls | INDEX(.url)) as $m
+    | $ARGS.positional[] as $u
+    | $m[$u] as $e
+    | ($e.completion_pct // 0) as $c
+    | ($e.delay // 0) as $d
+    | if $e == null then "\($u) — no longer on the Arch mirror list"
+      elif ($e.active | not) then "\($u) — marked inactive by Arch"
+      elif $c < $minc then "\($u) — failed \((1 - $c) * 96 | round) of the last 96 mirror checks"
+      elif $d > $maxd then "\($u) — \($d / 3600 | floor) h behind upstream"
+      else empty end' --args "${urls[@]}" <"$tmp/status" \
+    || die "could not read the mirror status JSON"
+}
+
+if ((do_check)); then
+  check_list "$target"
+  exit 0
+fi
+
+command -v rankmirrors >/dev/null || die "rankmirrors not found (pacman-contrib)"
+
+# Candidates from Arch's status API, filtered here: https, IPv4, active, at most
+# max_delay behind, and answering >= min_completion of Arch's checks. Not Arch's
+# score: speed from here is what this measures.
+fetch_status 20 || die "no mirror status from archlinux.org — nothing was changed"
+
+jq -r --arg cc "$country" --argjson minc "$min_completion" --argjson maxd "$max_delay" '
   .urls[]
   | select(.active and .protocol == "https" and .ipv4
            and .country_code == $cc
            and (.completion_pct // 0) >= $minc
-           and (.delay // 0) <= 86400)
+           and (.delay // 0) <= $maxd)
   | "Server = \(.url | sub("/$"; ""))/$repo/os/$arch"' "$tmp/status" >"$tmp/all" \
   || die "could not read the mirror status JSON — nothing was changed"
 
@@ -96,11 +154,7 @@ installed=$(wc -l <"$tmp/top")
 cat "$tmp/final"
 
 # Say whether this changes anything, on stderr so stdout stays a clean
-# mirrorlist. Compared on the base url, with the $repo/os/$arch suffix stripped.
-bases() {
-  # shellcheck disable=SC2016  # $repo is a literal pacman placeholder, not a shell variable
-  sed -n 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*//p' "$1" | sed 's/\$repo.*//' | sort -u
-}
+# mirrorlist. Compared on the base url (bases).
 # Fills added and dropped; fails when there is no current list to compare with.
 compare_with_current() {
   [[ -r $target ]] || return

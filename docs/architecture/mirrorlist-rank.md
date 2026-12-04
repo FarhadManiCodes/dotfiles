@@ -6,6 +6,7 @@
 mirrorlist-rank              # the fastest 20 from here; changes nothing
 mirrorlist-rank --install    # install them, keeping a .bak
 mirrorlist-rank -n 5 -c AT   # five fastest Austrian mirrors
+mirrorlist-rank --check      # the listed mirrors Arch reports unhealthy; changes nothing
 ```
 
 **Candidates are filtered before anything is timed.** They come from
@@ -88,8 +89,8 @@ with its own `## <Country>` line and `rankmirrors` passes comments through verba
 without that the ten results arrive buried under 54 identical headers. The installed file gets
 one provenance line naming the date, country and that the order is measured.
 
-`sysup` checks the file before every update and offers to run this when it finds a problem —
-see [mirrorlist check](mirrorlist.md).
+`sysup` checks the file before every update, through `--check`, and offers to run this when it
+finds a problem — see [mirrorlist check](mirrorlist.md).
 
 **If a re-rank goes wrong**, the previous list is one command away:
 
