@@ -66,9 +66,11 @@ for dir in "$skills_dir"/*/; do
   fi
 
   # --- description ---------------------------------------------------------
-  # Folded block: every indented line after `description: >`, past blank lines.
-  desc=$(awk '/^description:[[:space:]]*>/{f=1;next} f&&/^[[:space:]]+/{print} f&&/^[^[:space:]]/{exit}' \
-    <<<"$fm" | sed 's/^[[:space:]]*//' | tr '\n' ' ' | sed 's/[[:space:]]*$//')
+  # Folded block: indented lines after `description: >`, unindented, blank lines
+  # skipped, joined by spaces.
+  desc=$(awk '/^description:[[:space:]]*>/ { f = 1; next }
+    f && /^[^[:space:]]/ { exit }
+    f && NF { sub(/^[[:space:]]+/, ""); printf "%s%s", sep, $0; sep = " " }' <<<"$fm")
   checked=$((checked + 1))
   if [[ -z $desc ]]; then
     red "no folded 'description: >' block found"
