@@ -227,6 +227,17 @@ _sysup_nvim_health() { print NVIM-START; sleep 30; }
         )
         self.assertEqual(lock.returncode, 0, "the lock file is still held")
 
+    def test_stderr_reaches_the_terminal_during_and_after_a_run(self):
+        # The lock's open once took the shell's stderr with it, for good. Both
+        # markers are printed by functions, so the echoed command line holds neither.
+        out = self.run_sysup(
+            "paru() { print -r -- PARU-ERROR >&2; }\n"
+            "after() { print -r -- AFTER-ERROR >&2; }",
+            args="; after",
+        )
+        self.assertIn("PARU-ERROR", out)
+        self.assertIn("AFTER-ERROR", out)
+
     def test_the_handler_does_not_outlive_a_finished_run(self):
         out = self.run_sysup(
             "", args="; print -r -- HANDLER=${+functions[TRAPINT]}"

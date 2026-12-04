@@ -147,9 +147,12 @@ sysup() {
   # sysup in one shell starts with a stale _lockfd=0 that a failed open leaves
   # untouched. Without this line that reads as "lock held" and flocks fd 0,
   # which is stdin.
+  #
+  # The braces keep 2>/dev/null to the open: on a bare exec it would silence the
+  # shell's stderr for good, during sysup and after it.
   local _lock="${XDG_RUNTIME_DIR:-/tmp}/sysup.lock"
   _lockfd=""
-  exec {_lockfd}>"$_lock" 2>/dev/null || _lockfd=""
+  { exec {_lockfd}>"$_lock" } 2>/dev/null || _lockfd=""
   if [[ -z $_lockfd ]]; then
     echo "!! could not open $_lock — continuing WITHOUT the concurrency lock"
   elif ! flock -n $_lockfd; then
