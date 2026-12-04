@@ -190,12 +190,18 @@ fgit() {
 # fbranch - fuzzy git branch checkout
 # ----------------------------------------------------------------------------
 fbranch() {
-  local branch=$(git branch -a --color=always \
-    | fzf --ansi --preview 'git log --oneline --color=always {1} | head -20' \
+  # Full refs, shown without refs/heads/ or refs/remotes/; the preview reads
+  # the full ref, which no tag can shadow.
+  local ref
+  ref=$(git for-each-ref --format='%(refname)' --exclude='refs/remotes/*/HEAD' \
+    refs/heads refs/remotes \
+    | fzf --delimiter=/ --with-nth=3.. \
+      --preview 'git log --oneline --color=always -20 {} --' \
       --preview-window='hidden,right:50%' \
-      --bind 'ctrl-p:toggle-preview' \
-    | sed 's/\x1b\[[0-9;]*m//g' | sed 's/^[* ]*//' | sed 's/remotes\/[^/]*\///')
-  [[ -n "$branch" ]] && git checkout "$branch"
+      --bind 'ctrl-p:toggle-preview') || return 0
+  # A remote ref switches to the local branch of that name, which git creates,
+  # tracking the remote, when there is none.
+  git switch "${${ref#refs/heads/}#refs/remotes/*/}"
 }
 
 # ----------------------------------------------------------------------------
