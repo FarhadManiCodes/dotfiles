@@ -134,10 +134,14 @@ add() {
   fi
 }
 
-# Open the library entry holding DOI, else add it.
+# Open the library entry holding DOI (a menu if several), else add it.
 open_or_add_doi() {
   local M
-  if lookup M 1 "$1" exact; then open_file "${M[0]%%$'\t'*}"; else add doi "$1"; fi
+  if lookup M 1 "$1" exact; then
+    open_matches "${M[@]}"
+  else
+    add doi "$1"
+  fi
 }
 
 # ---- refinery's citations.json ---------------------------------------------
