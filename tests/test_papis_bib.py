@@ -87,11 +87,13 @@ class PapisBibSyncTests(unittest.TestCase):
             timeout=10,
         )
 
-    def test_prune_removes_an_uncited_entry(self):
-        result = self.prune("y\n", OUT=entries("A", "B"), CITED=entries("A"))
+    def test_prune_removes_uncited_entries(self):
+        result = self.prune(
+            "y\n", OUT=entries("A", "B", "C"), CITED=entries("A")
+        )
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("  - B", result.stdout)
-        self.assertIn("Remove 1 entry (uncited)?", result.stdout)
+        self.assertIn("  - B\n  - C", result.stdout.replace("\r", ""))
+        self.assertIn("Remove 2 entries (uncited)?", result.stdout)
         self.assertIn("wrote refs.bib (", result.stdout)
         self.assertEqual(self.bib.read_text(), entries("A"))
 

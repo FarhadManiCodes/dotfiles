@@ -123,15 +123,16 @@ read_keys() {
   _keys=$(keys_of "$2") || fail "cannot read papis's output for ${bib##*/}"
 }
 
-# indent a newline-separated list as "  - item" bullets.
-bullets() { while IFS= read -r l; do [[ -n "$l" ]] && printf '  - %s\n' "$l"; done; }
-
-# n_entries VAR LIST: VAR = "N entry" / "N entries", N = the non-empty lines of LIST.
-n_entries() {
-  local -n _noun=$1
-  local line n=0
-  while IFS= read -r line; do [[ -n $line ]] && ((++n)); done <<<"$2"
-  ((n == 1)) && _noun='1 entry' || _noun="$n entries"
+# confirm_keys HEADER QUESTION KEY...: list the keys as bullets, then ask
+# QUESTION with "N entry"/"N entries" in place of %s. Succeeds on y or Y.
+confirm_keys() {
+  local header=$1 question=$2 noun ans
+  shift 2
+  echo "$header"
+  printf '  - %s\n' "$@"
+  if (($# == 1)); then noun='1 entry'; else noun="$# entries"; fi
+  read -rp "${question/\%s/$noun} [y/N] " ans
+  [[ $ans == [yY] ]]
 }
 
 # print the entry block for one key (papis puts the closing brace on its own line).
@@ -207,22 +208,21 @@ prune_mode() {
   # Every papis step goes through bibtex(): a failed filter-cited left an empty
   # list, which read as "no source cites anything" and offered every entry.
   bibtex read "$bib" save -f "$work"
-  local changed=0 ans count
+  local changed=0
 
   # ---- Phase 1: remove uncited -------------------------------------------
-  local pruned removed
+  local pruned uncited_lines
+  local -a uncited
   mktmp pruned
   bibtex read "$work" filter-cited "${src_args[@]}" unique save -f "$pruned"
   local work_keys pruned_keys
   read_keys work_keys "$work"
   read_keys pruned_keys "$pruned"
-  removed=$(comm -23 <(printf '%s\n' "$work_keys") - <<<"$pruned_keys")
-  if [[ -n "$removed" ]]; then
-    echo "Uncited entries in ${bib##*/} (no source cites them):"
-    bullets <<<"$removed"
-    n_entries count "$removed"
-    read -rp "Remove $count (uncited)? [y/N] " ans
-    if [[ "$ans" == [yY] ]]; then
+  uncited_lines=$(comm -23 <(printf '%s\n' "$work_keys") - <<<"$pruned_keys")
+  if [[ -n "$uncited_lines" ]]; then
+    mapfile -t uncited <<<"$uncited_lines"
+    if confirm_keys "Uncited entries in ${bib##*/} (no source cites them):" \
+      "Remove %s (uncited)?" "${uncited[@]}"; then
       mv "$pruned" "$work"
       changed=1
       echo "  removed."
@@ -240,7 +240,8 @@ prune_mode() {
   mktmp updated
   bibtex read "$work" update --from --all save -f "$updated"
   if ! cmp -s "$work" "$updated"; then
-    local diffkeys="" updated_keys common old new
+    local updated_keys common old new
+    local -a diffkeys=()
     read_keys work_keys "$work"
     read_keys updated_keys "$updated"
     common=$(comm -12 <(printf '%s\n' "$work_keys") - <<<"$updated_keys")
@@ -248,16 +249,12 @@ prune_mode() {
       [[ -z "$k" ]] && continue
       old=$(entry_block "$work" "$k") || fail "cannot read $k from $work"
       new=$(entry_block "$updated" "$k") || fail "cannot read $k from $updated"
-      [[ $old == "$new" ]] || diffkeys+="$k"$'\n'
+      [[ $old == "$new" ]] || diffkeys+=("$k")
     done <<<"$common"
-    diffkeys=${diffkeys%$'\n'}
 
-    if [[ -n "$diffkeys" ]]; then
-      echo "Cited entries whose ${bib##*/} version differs from papis:"
-      bullets <<<"$diffkeys"
-      n_entries count "$diffkeys"
-      read -rp "Update $count from the library? [y/N] " ans
-      if [[ "$ans" == [yY] ]]; then
+    if ((${#diffkeys[@]})); then
+      if confirm_keys "Cited entries whose ${bib##*/} version differs from papis:" \
+        "Update %s from the library?" "${diffkeys[@]}"; then
         mv "$updated" "$work"
         changed=1
         echo "  updated."
