@@ -2,12 +2,12 @@
 # Install or update the zsh plugins .zshrc expects.
 #
 # This is the ONLY record of which plugins the shell needs -- the clones
-# themselves are untracked, and .zshrc sources each behind `[[ -f ... ]]`, so a
+# themselves are untracked, and .zshrc sources each only if present, so a
 # missing one degrades the shell silently rather than erroring. Before this list
 # existed the script only pulled directories that were already there, so a fresh
 # install produced no plugins at all while install.sh reported success.
 #
-# Keep in sync with the `source` lines in zsh/.zshrc.
+# Keep in sync with the plugin paths in zsh/.zshrc.
 
 PLUGIN_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/plugins"
 

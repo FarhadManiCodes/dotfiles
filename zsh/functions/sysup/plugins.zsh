@@ -1,6 +1,6 @@
 # Three plugin ecosystems, each with its own updater and none of them automatic, so they simply
 # never ran: the tmux clones sat at 2023-2024 against upstreams pushed in 2026. Missing plugins
-# fail silently (.zshrc guards each source with [[ -f ]], vim just lacks the feature), so nothing
+# fail silently (.zshrc sources each only if present, vim just lacks the feature), so nothing
 # ever surfaced the staleness. Failures here are reported but never fatal -- a plugin repo being
 # unreachable must not stop a system update.
 _sysup_plugins() {
