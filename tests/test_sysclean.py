@@ -9,11 +9,13 @@ is the path constants themselves, which `test_system_paths_are_unchanged`
 asserts separately. Everything else -- the glob qualifiers, the guards and the
 messages -- is the real source text.
 
-The weight here is on four regressions, because each was live in the committed
+The weight here is on six regressions, because each was live in the committed
 version: a bare glob list where NOMATCH aborts the whole `rm` if *either*
 pattern misses, an "already cleared" message printed when nothing was, a
-missing-sessions probe that read as "every snapshot is orphaned", and a
-decimal printed behind an 0x prefix.
+missing-sessions probe that read as "every snapshot is orphaned", a decimal
+printed behind an 0x prefix, any nonzero smartctl exit read as "produced no
+output" (its exit status is a bitmask, so a failing drive was not reported),
+and a bare `local` repeated in the device loop printing `f=hours`.
 """
 
 import os
@@ -398,14 +400,16 @@ fi
 
     # --- step 10: NVMe health -------------------------------------------------
 
-    def _run_nvme(self, report, *, devices=True):
-        """Source the whole file with only the device glob pointed at a fixture,
-        so the function under test is the real one rather than a slice. The real
-        jq parses the report; smartctl is a stub that prints it."""
-        dev = self.root / "nvme0"
-        if devices:
-            dev.write_text("")
-        pattern = dev if devices else self.root / "absent"
+    def _run_nvme(self, report, *, status=0, devices=1):
+        """Source the whole file with only the device glob pointed at a fixture
+        of DEVICES controllers, so the function under test is the real one
+        rather than a slice. The real jq parses the report; smartctl is a stub
+        that prints it for every device and exits with STATUS."""
+        for old in self.root.glob("nvme[0-9]"):
+            old.unlink()
+        for n in range(devices):
+            (self.root / f"nvme{n}").write_text("")
+        pattern = self.root / "nvme[0-9]"
         source = SOURCE.replace(
             "local -a devs=(/dev/nvme[0-9](N))", f"local -a devs=({pattern}(N))"
         )
@@ -420,12 +424,12 @@ fi
                 "-f",
                 "-c",
                 (
-                    'smartctl() { print -r -- "$SMART_REPORT" }\n'
+                    'smartctl() { print -r -- "$SMART_REPORT"; return $SMART_STATUS }\n'
                     'sudo() { "$@" }\n'
                     f"source {script}\n_sysclean_nvme_health\n"
                 ),
             ],
-            env=dict(self.env, SMART_REPORT=report),
+            env=dict(self.env, SMART_REPORT=report, SMART_STATUS=str(status)),
             capture_output=True,
             text=True,
             timeout=30,
@@ -472,6 +476,77 @@ fi
     def test_no_output_from_smartctl_is_not_read_as_good_news(self):
         output = self._run_nvme("")
         self.assertIn("health NOT checked", output)
+
+    def test_findings_in_the_exit_status_still_report_the_drive(self):
+        # smartctl's exit status is a bitmask: 8 is DISK FAILING, 64 error-log
+        # entries, each with the full JSON printed.
+        failing = self._run_nvme(self.HEALTH % ("false", 4, 90, 3, 0), status=8)
+        self.assertIn("self-assessment FAILED", failing)
+        self.assertNotIn("NOT checked", failing)
+        logged = self._run_nvme(self.HEALTH % ("true", 0, 90, 3, 0), status=64)
+        self.assertIn("healthy", logged)
+
+    def test_a_drive_smartctl_could_not_read_is_not_checked(self):
+        # Bits 0-2: bad command line or failed sudo, device open failed, a SMART
+        # read or checksum failed. Whatever was printed is not a report.
+        for status in (1, 2, 4):
+            with self.subTest(status=status):
+                output = self._run_nvme(
+                    self.HEALTH % ("true", 0, 90, 3, 0), status=status
+                )
+                self.assertIn(
+                    f"no usable report (exit {status}) — health NOT checked",
+                    output,
+                )
+                self.assertNotIn("healthy", output)
+                self.assertNotIn("DISK FAILING", output)
+
+    def test_disk_failing_is_shown_even_when_the_report_is_unusable(self):
+        # 12 is a failed SMART read (4) plus DISK FAILING (8), 9 a bad command
+        # line (1) plus DISK FAILING: the data is not read, the verdict still is.
+        # So is an exit 8 that printed nothing.
+        failing = self.HEALTH % ("false", 4, 90, 3, 0)
+        for report, status in ((failing, 9), (failing, 12), ("", 8)):
+            with self.subTest(status=status):
+                output = self._run_nvme(report, status=status)
+                self.assertIn(
+                    f"no usable report (exit {status}) — health NOT checked",
+                    output,
+                )
+                self.assertIn("exit status says DISK FAILING", output)
+
+    def test_disk_failing_is_shown_when_fields_are_missing(self):
+        # Exit 8 with full JSON but no temperature: the fields fail the check,
+        # smartctl's own verdict still reaches the user.
+        report = (self.HEALTH % ("false", 4, 90, 3, 0)).replace(
+            '"temperature":41,', ""
+        )
+        output = self._run_nvme(report, status=8)
+        self.assertIn("missing expected fields — health NOT checked", output)
+        self.assertIn("exit status says DISK FAILING", output)
+
+    def test_shell_exit_codes_are_not_read_as_disk_failing(self):
+        # 126 (sudo not executable), 127 (sudo not found) and 137 (SIGKILL,
+        # 128 + 9) come from the shell; their bit 3 is not smartctl's.
+        for status in (126, 127, 137):
+            with self.subTest(status=status):
+                output = self._run_nvme(
+                    self.HEALTH % ("true", 0, 90, 3, 0), status=status
+                )
+                self.assertIn(f"(exit {status}) — health NOT checked", output)
+                self.assertNotIn("DISK FAILING", output)
+
+    def test_no_controller_skips(self):
+        output = self._run_nvme(self.HEALTH % ("true", 0, 90, 3, 0), devices=0)
+        self.assertEqual(output, "   no NVMe controller found — skipping\n")
+
+    def test_each_controller_gets_its_own_report_and_nothing_else(self):
+        # A `local` with no value, repeated in the device loop, printed the
+        # variable's value (f=hours) before the second report.
+        output = self._run_nvme(self.HEALTH % ("true", 0, 90, 3, 0), devices=2)
+        lines = output.splitlines()
+        self.assertEqual(len(lines), 2, output)
+        self.assertTrue(all("healthy" in line for line in lines), output)
 
     # --- the rewriting the harness does --------------------------------------
 

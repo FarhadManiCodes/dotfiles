@@ -260,14 +260,25 @@ _sysclean_nvme_health() {
     return 0
   }
 
-  local dev json k v
+  local dev json k v rc failing f bad
+  local -A h
+  local -a problems
   for dev in $devs; do
-    if ! json=$(sudo smartctl -j -H -A "$dev" 2>/dev/null) || [[ -z $json ]]; then
-      echo "   ⚠ $dev: smartctl produced no output — health NOT checked"
+    # smartctl's exit status is a bitmask (man smartctl, EXIT STATUS). Bits 0-2
+    # mean it could not ask the drive (as does sudo's own 1) or a SMART read or
+    # checksum failed; the higher bits report findings, DISK FAILING among them,
+    # with the JSON still printed. 126-127 (sudo could not run) and 128+N (a
+    # signal) come from the shell, not smartctl's bitmask.
+    rc=0
+    json=$(sudo smartctl -j -H -A "$dev" 2>/dev/null) || rc=$?
+    failing=0
+    ((rc < 126 && rc & 8)) && failing=1
+    if ((rc >= 126 || rc & 7)) || [[ -z $json ]]; then
+      _sysclean_nvme_unchecked "$dev" "$failing" "smartctl gave no usable report (exit $rc)"
       continue
     fi
 
-    local -A h=()
+    h=()
     while IFS='=' read -r k v; do h[$k]=$v; done < <(print -r -- "$json" | jq -r '
       .nvme_smart_health_information_log as $l | {
         passed:    .smart_status.passed,
@@ -282,17 +293,17 @@ _sysclean_nvme_health() {
 
     # Never let a missing or non-numeric field read as good news: an empty
     # answer here means the check did not run, not that the disk is fine.
-    local f bad=0
+    bad=0
     for f in crit spare spare_min used media temp hours; do
       [[ ${h[$f]} == <-> ]] || bad=1
     done
     [[ ${h[passed]} == (true|false) ]] || bad=1
     if ((bad)); then
-      echo "   ⚠ $dev: smartctl output missing expected fields — health NOT checked"
+      _sysclean_nvme_unchecked "$dev" "$failing" "smartctl output missing expected fields"
       continue
     fi
 
-    local -a problems=()
+    problems=()
     [[ ${h[passed]} == true ]] || problems+=("SMART overall health self-assessment FAILED")
     # The JSON field is a decimal, so "0x${h[crit]}" mislabelled it: a
     # critical_warning of 16 printed as 0x16 when the flags are 0x10.
@@ -311,4 +322,13 @@ _sysclean_nvme_health() {
     fi
   done
   return 0
+}
+
+# _sysclean_nvme_unchecked DEV FAILING WHY: health was not read. When FAILING
+# is 1, smartctl's own DISK FAILING verdict (exit bit 3) is still passed on.
+_sysclean_nvme_unchecked() {
+  echo "   ⚠ $1: $3 — health NOT checked"
+  if (($2)); then
+    echo "        smartctl's exit status says DISK FAILING; see sudo smartctl -x $1"
+  fi
 }
