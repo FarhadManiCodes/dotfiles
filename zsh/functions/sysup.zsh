@@ -67,10 +67,7 @@ _sysup_unsafe_to_skip() {
   case $_sysup_guard in
     bgutil) return 0 ;;
     paru)
-      [[ $_pacman_boundary == *:*:* ]] || return 0
-      local _now
-      _now=$(stat -Lc '%d:%i:%s' /var/log/pacman.log 2>/dev/null) || return 0
-      [[ ${_now%:*} == ${_pacman_boundary%:*} ]] && (( ${_now##*:} >= ${_pacman_boundary##*:} )) || return 0
+      _sysup_pacman_log_grown_from "$_pacman_boundary" || return 0
       tail -c "+$(( ${_pacman_boundary##*:} + 1 ))" /var/log/pacman.log 2>/dev/null | grep -q 'transaction started'
       case "${pipestatus[1]}:${pipestatus[2]}" in
         0:0) return 0 ;; # started
@@ -79,6 +76,17 @@ _sysup_unsafe_to_skip() {
       esac ;;
     *) return 1 ;;
   esac
+}
+
+# A pacman.log stamp is device:inode:bytes, the format config-drift reads too
+# (its twin: log_grown_from in bash/config-drift.d/pacman-transaction.sh).
+# True while the log is still the file stamp $1 names and has not shrunk since.
+_sysup_pacman_log_grown_from() {
+  [[ $1 == <->:<->:<-> ]] || return 1 # not a stamp, e.g. "unavailable"
+  local _now
+  _now=$(stat -Lc '%d:%i:%s' /var/log/pacman.log 2>/dev/null) || return 1
+  [[ ${_now%:*} == "${1%:*}" ]] || return 1 # another file: rotated
+  (( ${_now##*:} >= ${1##*:} ))             # smaller: truncated
 }
 
 sysup() {
