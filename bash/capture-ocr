@@ -9,7 +9,6 @@
 # machinery none of this uses. History in revisit.md.
 
 import base64
-import contextlib
 import fcntl
 import http.client
 import json
@@ -17,7 +16,6 @@ import os
 from pathlib import Path
 import re
 import secrets
-import shlex
 import signal
 import socket
 import struct
@@ -271,39 +269,35 @@ def local_transcribe(img_bytes):
     port = free_port()
     # Any local user can reach a localhost port; the key keeps the server ours.
     key = secrets.token_urlsafe(16)
-    server = shlex.join(
-        [
-            "llama-server",
-            "-hf",
-            LOCAL_MODEL,
-            "--offline",
-            "-ngl",
-            "99",
-            "-c",
-            "8192",
-            "-np",
-            "1",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-        ]
-    )
-    # A bash supervisor also watches our pid, so a SIGKILLed or SIGTERMed
-    # capture-ocr (no finally runs) can't leave the server holding GPU memory.
-    # Only the last wait is silenced: it would report the tail killed here as
-    # "Killed", while wait -n still reports a server crash ("Segmentation fault").
-    watchdog = (
-        f"{server} & srv=$!; tail --pid={os.getpid()} -f /dev/null & "
-        "watch=$!; wait -n; kill -KILL $srv $watch 2>/dev/null; wait 2>/dev/null"
-    )
+    # setpriv --pdeathsig: the kernel kills the server when capture-ocr dies,
+    # even by SIGKILL or SIGTERM, when no finally runs, so it can't be left
+    # holding GPU memory. Not covered: a death in the ~1 ms before setpriv
+    # sets the signal.
+    server = [
+        "setpriv",
+        "--pdeathsig",
+        "KILL",
+        "llama-server",
+        "-hf",
+        LOCAL_MODEL,
+        "--offline",
+        "-ngl",
+        "99",
+        "-c",
+        "8192",
+        "-np",
+        "1",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(port),
+    ]
     log = tempfile.TemporaryFile()
     proc = subprocess.Popen(
-        ["bash", "-c", watchdog],
+        server,
         stdin=subprocess.DEVNULL,
         stdout=log,
         stderr=log,
-        start_new_session=True,
         # Via the environment, not argv: /proc/<pid>/cmdline is world-readable.
         env={**os.environ, "LLAMA_API_KEY": key},
     )
@@ -315,6 +309,9 @@ def local_transcribe(img_bytes):
             if proc.poll() is not None:
                 log.seek(0)
                 lines = log.read().decode(errors="replace").strip().splitlines()
+                # killed by a signal: name it ("Segmentation fault")
+                if proc.returncode < 0:
+                    lines.append(signal.strsignal(-proc.returncode))
                 fail(
                     "Offline model failed to start: "
                     + (" | ".join(lines[-3:]) or "no output")
@@ -359,9 +356,7 @@ def local_transcribe(img_bytes):
             "Offline model",
         )
     finally:
-        # The whole group: bash, the server and the watchdog's tail.
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(proc.pid, signal.SIGKILL)
+        proc.kill()
         proc.wait()
         log.close()
 
