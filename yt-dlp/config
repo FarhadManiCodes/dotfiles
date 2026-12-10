@@ -36,11 +36,15 @@
 # v26) isn't auto-enabled like Deno, so enable it explicitly. yt-dlp sandboxes it
 # with `node --permission`.
 --js-runtimes node
-# The default clients (tv_samsung, visionos) returned stream URLs that answer 403 (also
-# with curl), so mpv opened an empty window (2026-10-22). Measured on 5 recent videos,
-# same 1080p AV1 stream: tv_simply 16/16 URLs worked, mweb about half, web_embedded none,
-# the defaults none. If playback breaks again, re-measure with `yt-dlp -g` and curl.
---extractor-args "youtube:player_client=tv_simply"
+# Which YouTube client yt-dlp asks. Many return stream URLs that answer 403 (also with
+# curl), so mpv opens an empty window. 2026-10-22: tv_simply 16/16 URLs worked, the
+# defaults none. 2026-12-08 (yt-dlp 2026.12.06): tv_simply fails extraction ("The page
+# needs to be reloaded"); the defaults played 1 of 6 videos, mweb only offers 360p;
+# web_embedded played 20/20 (10 videos, two runs) at 1080p as one HLS stream (H.264,
+# so no AV1), and 5/5 through mpv. Videos with embedding disabled don't play with
+# this client; yt-dlp falls back only when logged in. If playback breaks again,
+# re-measure with `yt-dlp -J` and fetch a segment of each chosen format.
+--extractor-args "youtube:player_client=web_embedded"
 
 # ─── RELIABILITY ──────────────────────────────────────────────────────────────
 --continue                # resume interrupted downloads
