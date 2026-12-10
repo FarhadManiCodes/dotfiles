@@ -22,7 +22,7 @@ Build summary:
 - `SIOYEK_NO_TTS` flag — no `qt6-speech` dependency
 - Portable layout under `~/.local/` — no system install
 
-See `~/Installs/sioyek/CLAUDE.md` for the full build/flag rationale.
+See `~/Installs/sioyek/AGENTS.md` for the full build/flag rationale.
 
 ## Keybinding reference
 
