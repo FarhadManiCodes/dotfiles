@@ -105,7 +105,11 @@ printf -v today '%(%F)T' -1
   printf '<!--sioyek page=%s offset_y=%s-->\n' "$shown" "$offset"
   # Fenced so papis-ask drops it: the paper's own text is already embedded from
   # the PDF, and embedding it again would crowd out other sources.
-  [ -n "$sel" ] && printf '\n<!--quote-->\n> %s\n<!--/quote-->\n' "${sel//$'\n'/$'\n'> }"
+  if [ -n "$sel" ]; then
+    # Every line of the selection starts with "> ".
+    quoted="> ${sel//$'\n'/$'\n'> }"
+    printf '\n<!--quote-->\n%s\n<!--/quote-->\n' "$quoted"
+  fi
   printf '\n'
 } >>"$notes" || {
   notify "could not append to $notes"
