@@ -608,10 +608,19 @@ vl() {
 # Check health of .envrc files
 check_envrc_health() {
   echo "🔍 Checking .envrc files..."
-  local issues=0
+  local issues=0 checked=0
 
-  local envrc_file dir env_name target found
-  while IFS= read -r -d '' envrc_file; do
+  local paths envrc_file dir env_name target found
+  # -xdev is the fix: ~/Cloud/* are fuse.rclone mounts, and walking those over
+  # the network is why an unbounded find from $HOME never finished. Depth 5
+  # reaches every real project .envrc while leaving vendored ones in ~/.cargo,
+  # ~/.local out. Collected first so find's status is kept: a folder it could
+  # not read was not checked, and that is not healthy.
+  if ! paths=$(find . -maxdepth 5 -xdev -name .envrc -type f -print0); then
+    echo "⚠️  find could not search some folders (its errors are above)"
+    ((++issues))
+  fi
+  for envrc_file in ${(0)paths}; do
     dir="${envrc_file:h}"
     env_name=$(_get_envrc_env "$envrc_file")
     found=""
@@ -625,23 +634,28 @@ check_envrc_health() {
       target="$env_name"
       _env_exists "$env_name" && found=1
     else
-      echo "⚠️  $dir/.envrc (unrecognized format)"
-      ((issues++))
+      echo "ℹ️  $dir/.envrc (not a virtualenv.zsh format, not checked)"
       continue
     fi
 
+    ((++checked))
     if [[ -n "$found" ]]; then
       echo "✅ $dir/.envrc → $target"
     else
       echo "❌ $dir/.envrc → $target (missing)"
-      ((issues++))
+      ((++issues))
     fi
-    # -xdev is the fix: ~/Cloud/* are fuse.rclone mounts, and walking those over the
-    # network is why an unbounded find from $HOME never finished. Depth 5 reaches
-    # every real project .envrc while leaving vendored ones in ~/.cargo, ~/.local out.
-  done < <(find . -maxdepth 5 -xdev -name ".envrc" -type f -print0 2>/dev/null)
+  done
 
-  ((issues == 0)) && echo "✅ All .envrc files healthy" || echo "⚠️  Found $issues issue(s)"
+  if ((issues)); then
+    echo "⚠️  Found $issues issue(s)"
+    return 1
+  fi
+  if ((checked == 0)); then
+    echo "ℹ️  No virtualenv.zsh .envrc files to check under $PWD"
+    return 0
+  fi
+  echo "✅ All $checked .envrc file(s) healthy"
 }
 
 # Show Python/uv/direnv info
