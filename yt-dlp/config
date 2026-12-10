@@ -6,6 +6,9 @@
 # 1080p AV1/VP9 is the preference; the trailing fallbacks ensure playback never
 # hard-fails ("Requested format is not available") when a video lacks those tiers.
 # RDNA3 hardware decodes all three native codecs via VAAPI.
+# With the web_embedded client below, YouTube offers only H.264 streams that
+# carry audio and video together, so the tiers above match nothing and `best`
+# plays (1080p at most). mpv's ytdl-format falls through the same way.
 -f bestvideo[height<=1080][vcodec^=av01]+bestaudio[acodec=opus]/bestvideo[height<=1080][vcodec^=vp9]+bestaudio[acodec=opus]/bestvideo[height<=1080]+bestaudio/bestvideo+bestaudio/best
 
 # Merge into mkv (universal container, no transcoding, preserves all streams)
