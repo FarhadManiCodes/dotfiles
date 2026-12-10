@@ -66,16 +66,18 @@ _sysup_header() {
 _sysup_unsafe_to_skip() {
   case $_sysup_guard in
     bgutil) return 0 ;;
-    paru)
-      _sysup_pacman_log_grown_from "$_pacman_boundary" || return 0
-      tail -c "+$(( ${_pacman_boundary##*:} + 1 ))" /var/log/pacman.log 2>/dev/null | grep -q 'transaction started'
-      case "${pipestatus[1]}:${pipestatus[2]}" in
-        0:0) return 0 ;; # started
-        0:1) return 1 ;; # log read, nothing started
-        *) return 0 ;;   # could not read the log (tail failed, or grep errored with 2)
-      esac ;;
+    paru) _sysup_pacman_started_since "$_pacman_boundary" ;;
     *) return 1 ;;
   esac
+}
+
+# True if pacman logged "transaction started" after stamp $1, or if that cannot be
+# told (no stamp, log rotated, truncated or unreadable).
+_sysup_pacman_started_since() {
+  _sysup_pacman_log_grown_from "$1" || return 0
+  local _from=$(( ${1##*:} + 1 )) _written # tail counts bytes from 1
+  _written=$(tail -c "+$_from" /var/log/pacman.log 2>/dev/null) || return 0
+  [[ $_written == *'transaction started'* ]]
 }
 
 # A pacman.log stamp is device:inode:bytes, the format config-drift reads too

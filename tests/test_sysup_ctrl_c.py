@@ -277,10 +277,11 @@ paru() {{ print PARU-START; sleep 30; }}
         self.assertNotIn("paru failed", out)
         self.assertIn("==> sysup finished with warnings", out)
 
-    def test_a_failing_log_search_counts_as_started(self):
-        # grep exits 2 on an error: that must not read as "nothing started"
+    def test_a_failing_log_read_counts_as_started(self):
+        # an unreadable log must not read as "nothing started"
         out = self.run_sysup(
-            self.paru_stubs("[ALPM] running pacman") + "grep() { return 2; }\n",
+            self.paru_stubs("[ALPM] running pacman")
+            + "tail() { print -r -- '[ALPM] running pacman'; return 1; }\n",
             presses=[("PARU-START", "skipping is unsafe")],
         )
         self.assertIn("skipping is unsafe — stopping sysup", out)
