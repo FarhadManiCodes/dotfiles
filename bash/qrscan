@@ -7,6 +7,8 @@
 # wl-copy on empty input clears the clipboard, and `&&` tests only wl-copy, so
 # a region with no code ate the clipboard and still reported success.
 
+set -o pipefail
+
 warn() {
   # From a keybinding only the notification is seen; stderr is the fallback.
   notify-send -u critical "QR Scan" "$1" 2>/dev/null \
@@ -29,13 +31,21 @@ if ! geom=$(slurp 2>&1); then
   exit 1
 fi
 
-# Empty covers both "no code found" (zbarimg exits 4) and a failed grim.
-# $(...) also drops the newline zbarimg --raw appends.
-out=$(grim -g "$geom" - | zbarimg -q --raw -)
-if [ -z "$out" ]; then
-  warn "No QR code found"
-  exit 1
-fi
+# zbarimg exits 4 when the region holds no code; a failed grim leaves it no
+# image, and it exits 1. $(...) also drops the newline zbarimg --raw appends.
+status=0
+out=$(grim -g "$geom" - | zbarimg -q --raw -) || status=$?
+case $status in
+  0) ;;
+  4)
+    warn "No QR code found"
+    exit 1
+    ;;
+  *)
+    warn "Capture or decode failed (exit $status)"
+    exit 1
+    ;;
+esac
 
 printf '%s' "$out" | wl-copy
 printf '%s\n' "$out" # seen when run from a shell; discarded when niri spawns it
