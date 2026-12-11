@@ -14,7 +14,7 @@ _gci_prefixes() {
     [[ $subject =~ '^[a-z]+(\([^)]*\))?!?: ' ]] && prefixes+=($MATCH)
   done
   prefixes+=('feat: ' 'fix: ' 'docs: ' 'refactor: ' 'chore: ' 'style: ' 'test: ' 'perf: ')
-  print -l -- $prefixes
+  print -rl -- $prefixes
 }
 
 # Pick a prefix, then write the message in the editor with the diff below it.
