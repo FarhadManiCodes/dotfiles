@@ -4,6 +4,7 @@
 # All other files: uploaded to gdrive:/tmp-office/<path-from-HOME>/, with a
 # companion terminal (1/4 column) for repeated sync-back on demand.
 set -euo pipefail
+shopt -s inherit_errexit
 
 SELF="$(realpath "${BASH_SOURCE[0]}")"
 GDRIVE_MOUNT="$HOME/Cloud/gdrive"
