@@ -109,10 +109,16 @@ class MirrorlistCheckTests(unittest.TestCase):
             "mirrorlist-rank: no mirror status from archlinux.org\n",
         )
 
-    def test_a_reply_without_a_urls_list_is_no_answer(self):
-        # empty and blank would pass as healthy; the rest would mark every
-        # mirror as delisted
-        for body in ("", " \n ", "not json", '{"detail":"maintenance"}'):
+    def test_a_reply_without_mirrors_is_no_answer(self):
+        # without the guard these read as all healthy, all delisted or
+        # unreadable
+        for body in (
+            "",
+            " \n ",
+            "not json",
+            '{"detail":"maintenance"}',
+            '{"urls":[]}',
+        ):
             with self.subTest(body=body):
                 result = self.check(["https://a/"], [], body=body)
                 self.assertEqual(result.returncode, 1)

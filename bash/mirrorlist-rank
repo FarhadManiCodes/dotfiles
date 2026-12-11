@@ -79,12 +79,13 @@ command -v jq >/dev/null || die "jq not found"
 tmp=$(mktemp -d) || die "could not create a temp directory"
 trap 'rm -rf "$tmp"' EXIT
 
-# fetch_status SECONDS: Arch's per-mirror health, into $tmp/status. A reply
-# without a urls list fails too: empty or blank, jq reads no mirrors at all and
-# a check would pass; any other shape would mark every mirror delisted.
+# fetch_status SECONDS: Arch's per-mirror health, into $tmp/status. It fails
+# unless urls is a non-empty list: anything else would make a check report
+# every mirror healthy, every mirror delisted, or the reply unreadable.
 fetch_status() {
   curl -fsS --max-time "$1" 'https://archlinux.org/mirrors/status/json/' -o "$tmp/status" \
-    && jq -e '.urls | type == "array"' "$tmp/status" >/dev/null 2>&1
+    && jq -e '.urls | type == "array" and length > 0' "$tmp/status" \
+      >/dev/null 2>&1
 }
 
 # Prints one line per listed mirror Arch reports unhealthy; nothing means all are
