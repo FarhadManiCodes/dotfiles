@@ -508,6 +508,7 @@ The range before this one, `c56cbe923..31e1a0c32` (233 commits, pulled 2026-12-0
 - **Lid-open wake** (`8337222b1`). Specific to Hyprland's lid handling; no wake problem is recorded here, and none was tested.
 - **Sudo authorization lost during an update** (`b0365a626`).
 - **Test mock and review rules** (`bcf1ec892`, `0cd95031a`, `a32547775`). Adding the side-effect-free mock rule to the standing test rules in `TODO.md` was offered and skipped.
+- **Timezone suggestion after connecting or waking** (`f31299def`). Asks a remote service for the network's timezone; `timedatectl set-timezone` covers the occasional trip.
 
 **Checked and not applicable**
 
@@ -516,7 +517,6 @@ The range before this one, `c56cbe923..31e1a0c32` (233 commits, pulled 2026-12-0
 
 **Screened, not discussed with the user**
 
-- **Timezone suggestion after connecting** (`f31299def`). Asks a remote service for the network's timezone; suggested skip.
 - **Everything else.** Boot loader and Secure Boot, TPM unlock, the lean Tiny session, the Hyprland and Quickshell desktop, hardware this machine does not have, games, translations, the manual and CI.
 
 Discussion complete through `b100d518d`.
