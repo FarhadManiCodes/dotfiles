@@ -494,3 +494,29 @@ The local reflog records a fast-forward at 21:38 CET. The range holds 9 non-merg
 - **Translations** (`6cf7a9324`, `c56cbe923`).
 
 Discussion complete through `c56cbe923` for this pull.
+
+### 2026-12-12: `31e1a0c32..b100d518d` (261 commits)
+
+Two fast-forward pulls, recorded together: 254 commits on 11 December at 20:52 CET and 7 on 12 December at 20:11 CET, with no merges. Every commit subject was read. About 15 commits were opened, several only by message or file list; the other diffs were not read.
+
+The range before this one, `c56cbe923..31e1a0c32` (233 commits, pulled 2026-12-01), has no entry here and was not reviewed.
+
+**Discussed and skipped**
+
+- **Clock resync on reconnect** (`289842397`). `systemd-networkd` is inactive here, so `systemd-timesyncd` probably hears nothing when iwd reconnects. The journal's last line on 2026-12-11 was "No network connectivity, watching for changes" at 09:42, and `timedatectl` reported the clock as not synchronized that evening, with an offset of 2.3 ms. The cause was not confirmed. No wrong clock has been seen.
+- **Keyring refresh racing an update** (`35f3e12f2`). The weekly timer is active and `sysup` does not pause it. The damaging window is a rename inside GnuPG, and no stray `pubring.kbx` was present. A `config-drift` check for that file was offered and skipped too.
+- **Lid-open wake** (`8337222b1`). Specific to Hyprland's lid handling; no wake problem is recorded here, and none was tested.
+- **Sudo authorization lost during an update** (`b0365a626`).
+- **Test mock and review rules** (`bcf1ec892`, `0cd95031a`, `a32547775`). Adding the side-effect-free mock rule to the standing test rules in `TODO.md` was offered and skipped.
+
+**Checked and not applicable**
+
+- **Kernel that refuses hibernation** (`62016a139`). `/sys/power/state` lists `disk` and lockdown is `none`.
+- **Speaker balance, Wi-Fi scan before a speed test, `zoxide` on `cd`** (`9d4db7841`, `b631a2b4f`, `13c9bbf45`). Judged not to fit this setup; none was tested.
+
+**Screened, not discussed with the user**
+
+- **Timezone suggestion after connecting** (`f31299def`). Asks a remote service for the network's timezone; suggested skip.
+- **Everything else.** Boot loader and Secure Boot, TPM unlock, the lean Tiny session, the Hyprland and Quickshell desktop, hardware this machine does not have, games, translations, the manual and CI.
+
+Discussion complete through `b100d518d`.
