@@ -27,7 +27,7 @@ when working from the repository root.
 
 - Commit changes on a non-master branch. PR review must finish before any merge into `master`; an implementation plan's merge step is not permission to skip review. Leave the work on its branch for review.
 
-For Omarchy pull comparisons, read `docs/omarchy-review-local.md` if it exists. It is a local-only workflow guide; decisions belong in `docs/omarchy-update-audit-2026-09.md`.
+For Omarchy pull comparisons, read `docs/omarchy-review-local.md` if it exists. It is a local-only workflow guide; decisions belong in `docs/omarchy-update-audit-2026-09.md`. A pull review appends to that one file on the current non-master branch: no new audit file, `audit-*` branch or worktree. The audit branch rule below does not apply to it.
 
 - Prove a probe can detect something before treating empty output as absence: check
   permissions, names, glob matches including dotfiles, and errors.
