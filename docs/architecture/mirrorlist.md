@@ -20,7 +20,7 @@ It asks two questions, because either alone misleads:
 
 The validity check itself is `mirrorlist-rank --check FILE`: one line per unhealthy mirror,
 nothing when all are healthy, and a reason on stderr with exit 1 when it cannot check (an
-unreadable list, no `Server` line, no reply or an empty one). It is a command form of its
+unreadable list, no `Server` line with a URL, no reply or an empty one). It is a command form of its
 own and refuses the ranking options, which mean nothing to it. The
 `Server`-line parsing, the status fetch and both thresholds (its own 0.98 and this 0.95)
 then live in one file, `bash/mirrorlist-rank`.

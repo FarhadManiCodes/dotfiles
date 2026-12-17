@@ -132,6 +132,37 @@ class MirrorlistCheckTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("no Server line", result.stderr)
 
+    def test_a_server_line_without_a_url_is_not_a_mirror(self):
+        # A blank value is dropped, not looked up (where it would read as a
+        # mirror Arch has delisted).
+        self.list.write_text(
+            "Server = \nServer =\nServer = https://ok/$repo/os/$arch\n"
+        )
+        self.status.write_text(json.dumps({"urls": [mirror("https://ok/")]}))
+        result = self.run_rank("--check", str(self.list))
+        self.assertEqual(
+            (result.returncode, result.stdout, result.stderr), (0, "", "")
+        )
+
+    def test_only_server_lines_without_a_url_fail_the_check(self):
+        # Server lines exist, none with a url: no healthy verdict from them.
+        self.list.write_text("Server =\nServer =   \n")
+        self.status.write_text(json.dumps({"urls": [mirror("https://a/")]}))
+        result = self.run_rank("--check", str(self.list))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("no Server line", result.stderr)
+
+    def test_trailing_whitespace_is_not_part_of_the_url(self):
+        # pacman trims the value, so a hand-edited trailing space must not read
+        # as a mirror Arch has delisted.
+        self.list.write_text("Server = https://ok/   \n")
+        self.status.write_text(json.dumps({"urls": [mirror("https://ok/")]}))
+        result = self.run_rank("--check", str(self.list))
+        self.assertEqual(
+            (result.returncode, result.stdout, result.stderr), (0, "", "")
+        )
+
     def test_an_unreadable_list_fails_with_a_reason(self):
         for path in (str(self.base / "missing"), ""):
             with self.subTest(path=path):

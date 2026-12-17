@@ -29,9 +29,12 @@ die() {
 }
 
 # The base url of each Server line, with the $repo/os/$arch suffix stripped.
+# Trailing whitespace goes too (pacman trims the value), and a line left with no
+# url is not a mirror: a blank `Server =` must not read as listed, then delisted.
 bases() {
   # shellcheck disable=SC2016  # $repo is a literal pacman placeholder, not a shell variable
-  sed -n 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*//p' "$1" | sed 's/\$repo.*//' | sort -u
+  sed -n 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*//p' "$1" \
+    | sed -e 's/\$repo.*//' -e 's/[[:space:]]*$//' -e '/^$/d' | sort -u
 }
 
 # --check is a command form of its own: the ranking options mean nothing to it.
@@ -95,7 +98,7 @@ check_list() {
   [[ -r $1 ]] || die "cannot read $1"
   bases "$1" >"$tmp/listed" || die "could not read $1"
   mapfile -t urls <"$tmp/listed"
-  ((${#urls[@]})) || die "no Server line in $1"
+  ((${#urls[@]})) || die "no Server line with a URL in $1"
   fetch_status 8 || die "no mirror status from archlinux.org"
   jq -r --argjson minc "$warn_completion" --argjson maxd "$max_delay" '
     (.urls | INDEX(.url)) as $m
