@@ -14,6 +14,12 @@ when working from the repository root.
 - Live configuration is the source of truth. Tracked configs symlink into this checkout, so
   editing the target already changes the live file: confirm with `ls -la` or `readlink`
   before copying back, and do not overwrite independent live changes.
+- Before editing untracked live config directly, make a private backup of the existing file
+  or record that the file or setting was absent. Preserve any symlink and record its resolved
+  target. After editing, verify the saved value and, where observable, the running behavior
+  separately. Record the post-edit file identity and contents or checksum. Before undoing,
+  confirm the path still points to the edited file and the contents still match that record.
+  If either check fails, describe the intervening change and ask how to proceed.
 - Switching branches changes live configuration and can leave dangling links. Preserve
   existing work and inspect affected links when switching.
 - `install.sh` installs user configs without sudo; `install-root.sh` copies root files

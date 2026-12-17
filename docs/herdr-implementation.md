@@ -178,6 +178,8 @@ Work:
 - Run `wl-copy` under `setsid` in Vim's `\y` maps (`vim/config/mappings.vim`): `\y` in the `Prefix+e` editor is the daily copy path from Milestone 2, and a bare `wl-copy` can die with the editor.
 - Update `docs/architecture/herdr.md` and the README keybinding references.
 
+**Optional GUI test automation (2026-12-16).** If the light/dark comparison becomes worth automating, run foot and the disposable Herdr session on a separate Wayland display started on demand. Give the check its own input, config and session state. Switch themes and capture screenshots within the test session while the user's focus and pointer stay where they are. Tear down the test desktop and its processes when the check ends. Hand checks that need the real desktop or browser session back to the user explicitly. Omarchy uses a nested compositor for its agent desktop and routes graphical tests to a hidden compositor. [Agent desktop](https://github.com/basecamp/omarchy/commit/f9e9a9ad737f9e01cb8966d522550d4415b08175) · [Graphical test isolation](https://github.com/basecamp/omarchy/commit/007f56cdf42421c9b805c42f10b8b39e0827deb5)
+
 Acceptance criteria:
 - [ ] `herdr config check` passes on the tracked file.
 - [ ] In a disposable session using the Milestone 1 config, a full server restart restores the layout and leaves a saved, resume-capable agent conversation stopped.

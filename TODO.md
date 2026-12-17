@@ -224,6 +224,18 @@ current Btrfs and GRUB setup first. Then check whether the existing 5% firmware 
 enough charge to write the hibernation image under a realistic workload. Choose the automatic
 trigger and threshold from that evidence, including the path while the laptop is awake.
 
+**Swap activation option from Omarchy (2026-12-16).** Omarchy marks its disk swapfile `noauto`
+in `fstab`. A systemd unit enables it before hibernation and disables it after resume if the
+unit enabled it, leaving normal operation on zram alone. A logind drop-in bypasses the early
+hibernation memory check because the disk swapfile is still inactive at that point. An image
+that does not fit can therefore fail later, after the hibernation request has been accepted.
+See [Omarchy commit `636d11a4e`](https://github.com/basecamp/omarchy/commit/636d11a4e577234b3f72d1c9db45d6fcab0277fb).
+
+After proving encrypted manual resume, compare always-active low-priority disk swap with
+on-demand activation. For the on-demand option, verify swap activation and cleanup after
+resume or failure, and check how insufficient image space is detected. Use the existing
+failure criteria below to judge whether the 5% wake leaves enough charge for the fallback.
+
 **Acceptance criteria.** A controlled low-battery test while awake and one while suspended
 with the lid closed both hibernate on battery at the proposed threshold. Under a realistic
 workload, verify that the available charge leaves a margin to complete the image write
@@ -384,7 +396,9 @@ Firefox's icons. `pcmanfm-qt` already sets `FallbackIconThemeName=Papirus` itsel
 
 - **Neovim header/source switching — first priority:** `nvim/lua/config/lsp.lua` sends an asynchronous clangd `textDocument/switchSourceHeader` request and edits the returned file without checking whether the originating buffer or request is still current. Switching buffers or issuing another request before the response arrives can let an older response navigate away from newer state. Capture the originating buffer and a request generation; apply the response only while both still match. Verify delayed responses after switching buffers and responses arriving out of order.
 - **Bibliography updates:** `bash/papis-bib` reads, computes, and atomically replaces `refs.bib` without a lock around the transaction. Separate editor instances, or pruning overlapping a compile, can overwrite changes computed from the same earlier file. Add a per-bibliography lock covering read through write; interactive pruning also needs to detect external edits before saving. Atomic replacement alone prevents partial files, not lost updates. Verify overlapping syncs preserve all additions and pruning refuses to overwrite intervening edits.
-- **Google Docs sync-back:** `bash/gdocs-open` downloads directly over the original file. A local edit during the download or another sync terminal targeting the same file can be overwritten. Download to a temporary file, check that the original still matches its starting state, and only then replace it; serialize syncs with a per-file lock. Verify intervening local edits are preserved and overlapping syncs cannot overwrite one another unchecked.
+- **Google Docs sync-back:** `bash/gdocs-open` downloads directly over the original file. A local edit during the download or another sync terminal targeting the same file can be overwritten. Serialize syncs with a per-file lock. Download to a temporary file in the original's directory. After a successful download, verify the original still matches its starting state, then replace it with a same-filesystem rename. Verify a failed or interrupted download leaves the original intact, intervening edits are preserved, and overlapping syncs cannot overwrite one another unchecked.
+
+  **Omarchy finding (2026-12-16).** Its browser download helper stages a copy in the destination directory when the downloaded file and destination are on different filesystems. Staging beside the original gives sync-back a same-filesystem rename even when the document is on another mount. [Omarchy commit `c7aea2bc4`](https://github.com/basecamp/omarchy/commit/c7aea2bc48c1adb59242b329829206b62f7683a8)
 
 **Done when:** each guard has focused behavioral verification, with stale navigation discarded and conflicting writes rejected or serialized.
 
@@ -821,9 +835,12 @@ focus to its sender.
 
 **Known state.** `pacman -Qm` lists `pandoc-bin`, `paru` and `shellcheck-bin`.
 
-**To check.** What `paru -Syu` does here with a package dropped from the repos, both when the AUR has it and when it does not; whether `pacman -Qm` against a short expected list is enough; and whether it belongs in `config-drift` or in `sysup`.
+**Isolated test scenario (2026-12-16).** Exercise the real `paru` update decision used by `sysup` (`paru -Syu`) with disposable pacman databases, an isolated home and fixture repository and AUR responses. Start with an installed package from an official repository, then omit it from the synced repository. Offer a newer AUR package with the same name and record whether `paru` proposes it. Repeat with no AUR entry, and include an intentionally installed AUR package with a newer version as a positive control. Capture the proposed actions before any build or installation, with all package data confined to the fixture.
+
+**Follow-up decision.** If `paru` offers the same-name AUR package, consider warning about newly foreign packages first. Evaluate whether `pacman -Qm` against a short expected list is enough and whether the warning belongs in `config-drift` or `sysup`.
 
 **Omarchy reference:** [`c0987eac7`](https://github.com/basecamp/omarchy/commit/c0987eac74a5454b5dc98eb2dffdbacc1cc2a34c) removes the dropped runtime only when a pacman removal preview succeeds.
+[`f6c938cb4`](https://github.com/basecamp/omarchy/commit/f6c938cb4f03410a1351db3e22fb694c748fe634) uses pacman's validation and packager metadata to identify likely repository builds among foreign packages and exclude them from its AUR update. That metadata is a heuristic for package origin.
 
 ## 40. Decide how far back a standalone pacman check looks
 

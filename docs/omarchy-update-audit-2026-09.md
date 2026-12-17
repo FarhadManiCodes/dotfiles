@@ -520,3 +520,26 @@ The range before this one, `c56cbe923..31e1a0c32` (233 commits, pulled 2026-12-0
 - **Everything else.** Boot loader and Secure Boot, TPM unlock, the lean Tiny session, the Hyprland and Quickshell desktop, hardware this machine does not have, games, translations, the manual and CI.
 
 Discussion complete through `b100d518d`.
+
+### 2026-12-16: `b100d518d..308f72900` (335 commits)
+
+Fast-forward at 21:37 CET. Screened the subjects and changed-file lists for the full range, including 62 merges and 24 translation updates. Read relevant diffs and compared them with the dotfiles, package metadata and selected system readings. No live behavior tests were run.
+
+**Recorded for follow-up**
+
+- **Disk swap active only during hibernation** (`636d11a4e`). [TODO item 8](../TODO.md#8-hibernate-at-critical-battery) records Omarchy's on-demand activation, its later failure point when the image does not fit, and the comparison with always-active low-priority swap after encrypted manual resume is proven.
+- **A dropped repository package appears in the AUR** (`f6c938cb4`). [TODO item 39](../TODO.md#39-check-whether-to-report-unexpected-packages-from-outside-the-repos) adds an isolated `paru` scenario with and without a same-name AUR entry. The three foreign packages observed were the expected `pandoc-bin`, `paru` and `shellcheck-bin`.
+- **Separate display for optional Herdr GUI checks** (`f9e9a9ad7`, `007f56cdf`). [Herdr Milestone 1](herdr-implementation.md#milestone-1-base-config-live) records on-demand isolation for automated theme checks in foot.
+- **Guarded undo for untracked live config** (`42f215790`, `630bad031`). [AGENTS.md](../AGENTS.md#live-configuration-and-installation) now covers recording the prior state, verifying the edit and checking for intervening changes before restore.
+- **Stage a download beside its destination** (`c7aea2bc4`). [TODO item 17](../TODO.md#17-guard-stale-results-and-overlapping-writes) records same-filesystem staging for Google Docs sync-back and verification after interrupted downloads.
+
+**Discussed and left as-is**
+
+- **USB-C power detection and fingerprint wake** (`348a4c435`, `031abc96b`, `8ba17ec2d`). Keep `power-notify`. The existing hibernation, fingerprint recovery and locked-screen TODOs cover the relevant local behavior. USB-C transitions and fingerprint unlock were not tested.
+- **Picker cancellation and stale GUI targets** (`2d733b48f`, `92bc89868`). TODO items 30 and 33 already cover the analogous local cases.
+- **Captive portals and Android screen control** (`6dbbcd884`, `aca654492`, `5d0c093ca`, `4f2a35879`). Keep iwd and the existing phone text-sharing plan.
+- **Session lifecycle, memory and NVMe behavior** (`2af05b70b`, `b6c8c13cb`, `2b15f18dd`, `cc35ce89e`). Keep the isolated Niri login and existing resource settings. NVMe reported `none` and zram was unused at the time of the check.
+- **Failed update checks, installer mappings and privileged test isolation** (`bc4e03a2b`, `370611fef`, `95bbc1ebc`, `bcb92bcc5`). The mirror check already reports probe failure, installation rules require mappings, and TODO item 21 covers accidental live-system effects in tests.
+- **Final pass.** Active audio-port handling (`fc1dfd30d`, `b1f701195`), notification write retries (`6fbd698ed`), terminal reload targeting (`c0f72f583`) and locale-independent command validation (`1453e720f`) produced no additional change. The remaining desktop, boot, hardware, Voice, games and translation work produced no local adoption candidate.
+
+Discussion complete through `308f72900` for this pull.
