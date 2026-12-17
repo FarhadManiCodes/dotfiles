@@ -56,7 +56,7 @@ class SysupMirrorlistTests(unittest.TestCase):
 
     def test_a_healthy_list_says_so(self):
         result = self.step()
-        self.assertIn("all 3 still listed, active and in sync", result.stdout)
+        self.assertIn("all still listed, active and in sync", result.stdout)
         self.assertEqual(
             self.args_log.read_text().splitlines(),
             ["--check", str(self.list)],
@@ -67,7 +67,9 @@ class SysupMirrorlistTests(unittest.TestCase):
             STUB_OUT="https://a/ — marked inactive by Arch\\n"
             "https://b/ — 30 h behind upstream\\n"
         )
-        self.assertIn("⚠ 2 of 3 mirrors need attention:", result.stdout)
+        self.assertIn(
+            "⚠ 2 of the listed mirrors need attention:", result.stdout
+        )
         self.assertIn(
             "        https://b/ — 30 h behind upstream", result.stdout
         )

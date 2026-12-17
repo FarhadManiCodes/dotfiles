@@ -42,10 +42,12 @@ _sysup_mirrorlist_check() {
     return 0
   elif [[ -n $problems ]]; then
     local -a bad=(${(f)problems})
-    echo "   ⚠ ${#bad} of ${servers} mirrors need attention:"
+    # Not "of ${servers}": that counts Server lines, while the check works on
+    # distinct mirror urls. The Server count is in the line above.
+    echo "   ⚠ ${#bad} of the listed mirrors need attention:"
     printf '        %s\n' "${bad[@]}"
   else
-    echo "   all ${servers} still listed, active and in sync"
+    echo "   all still listed, active and in sync"
   fi
 
   # Offer the fix rather than printing it (docs/architecture/mirrorlist.md).
