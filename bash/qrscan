@@ -47,6 +47,13 @@ case $status in
     ;;
 esac
 
+# A code can hold nothing (or only newlines, which $(...) strips); wl-copy
+# would then clear the clipboard.
+if [ -z "$out" ]; then
+  warn "QR code is empty"
+  exit 1
+fi
+
 printf '%s' "$out" | wl-copy
 printf '%s\n' "$out" # seen when run from a shell; discarded when niri spawns it
 notify-send "QR Scanned" "$out"
