@@ -30,35 +30,17 @@ _sysup_mirrorlist_check() {
     echo "   ${servers} servers, last re-ranked ${age} days ago"
   fi
 
-  command -v jq >/dev/null 2>&1 || {
-    echo "   jq missing — mirror validity NOT checked"
+  # Validity is mirrorlist-rank's check: one line per unhealthy mirror, nothing
+  # when all are healthy. When it cannot check (offline, jq missing) it fails,
+  # usually saying why on stderr; the line here holds even when it does not. No
+  # re-rank is offered then: ranking needs the network too.
+  local problems=""
+  if ! command -v mirrorlist-rank >/dev/null 2>&1; then
+    echo "   mirrorlist-rank not on PATH — mirror validity NOT checked"
+  elif ! problems=$(mirrorlist-rank --check "$ml"); then
+    echo "   mirror validity NOT checked"
     return 0
-  }
-  local report
-  if ! report=$(curl -fsS --max-time 8 https://archlinux.org/mirrors/status/json/ 2>/dev/null) \
-    || [[ -z $report ]]; then
-    echo "   archlinux.org unreachable — mirror validity NOT checked"
-    return 0
-  fi
-
-  # Strip $repo/os/$arch so Server lines match Arch's per-mirror base urls.
-  # Threshold reasoning (0.95 completion, 86400s delay) is in
-  # docs/architecture/mirrorlist.md.
-  local -a urls
-  urls=(${(f)"$(sed -n 's/^[[:space:]]*Server[[:space:]]*=[[:space:]]*//p' "$ml" | sed 's/\$repo.*//')"})
-
-  local problems
-  problems=$(print -r -- "$report" | jq -r --args '
-    (.urls | INDEX(.url)) as $m
-    | $ARGS.positional[] as $u
-    | ($m[$u]) as $e
-    | if   $e == null                    then "\($u) — no longer on the Arch mirror list"
-      elif ($e.active | not)             then "\($u) — marked inactive by Arch"
-      elif ($e.completion_pct // 0) < 0.95 then "\($u) — failed \((((1 - ($e.completion_pct // 0)) * 96)|round)) of the last 96 mirror checks"
-      elif ($e.delay // 0) > 86400       then "\($u) — \((($e.delay // 0)/3600)|floor) h behind upstream"
-      else empty end' -- $urls)
-
-  if [[ -n $problems ]]; then
+  elif [[ -n $problems ]]; then
     local -a bad=(${(f)problems})
     echo "   ⚠ ${#bad} of ${servers} mirrors need attention:"
     printf '        %s\n' "${bad[@]}"

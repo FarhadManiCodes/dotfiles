@@ -9,6 +9,7 @@
 #     measure
 
 set -euo pipefail
+shopt -s inherit_errexit
 
 die() {
   printf 'checks: %s\n' "$1" >&2
@@ -95,11 +96,13 @@ dialect() {
 # unmarked the .sh and .bash files no dialect claims. The list goes through a
 # file so a failing git fails the check instead of emptying it.
 collect() {
-  local f list=$CHECKS_TMP/scope-$1
+  local f kind list=$CHECKS_TMP/scope-$1
   bash=() sh=() zsh=() posix=() shells=() unmarked=() python=() tests=()
   in_scope "$1" >"$list"
   while IFS= read -r -d '' f; do
-    case $(dialect "$f") in
+    # Assigned first: a case word would ignore dialect failing.
+    kind=$(dialect "$f")
+    case $kind in
       bash) bash+=("$f") ;;
       sh) sh+=("$f") ;;
       zsh) zsh+=("$f") ;;

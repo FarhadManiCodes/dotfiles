@@ -52,6 +52,28 @@ wedged_pids() {
   done
 }
 
+# restart_rclone USER: restart USER's rclone@ units, logging each outcome.
+restart_rclone() {
+  # --plain: without it systemctl prefixes a failed unit with a bullet, so
+  # the first word would be the bullet and not the unit name -- and this runs
+  # exactly when those units are most likely to be failed.
+  # stdout only: a warning on stderr would read as a unit. stderr reaches the
+  # journal on its own, from this transient unit.
+  units=$(systemctl --user --machine="$1@.host" list-units --all \
+    --plain --no-legend --no-pager 'rclone@*.service') || {
+    logger -t unblock-fuse "FAILED to list rclone units for $1 (exit $?)"
+    return
+  }
+  printf '%s\n' "$units" | while read -r u _; do
+    [ -n "$u" ] || continue # no units: printf gives one empty line
+    if out=$(systemctl --user --machine="$1@.host" restart "$u" 2>&1); then
+      logger -t unblock-fuse "restarted $u for $1"
+    else
+      logger -t unblock-fuse "FAILED to restart $u for $1: $out"
+    fi
+  done
+}
+
 case "$1" in
   pre)
     rm -f "$MARKER"
@@ -136,21 +158,17 @@ case "$1" in
     done
     [ "$i" -gt 0 ] && logger -t unblock-fuse "user.slice thawed after ${i}s"
 
-    for uid in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $1}'); do
-      [ "$uid" -ge 1000 ] 2>/dev/null || continue
-      user=$(id -nu "$uid" 2>/dev/null) || continue
-      # --plain: without it systemctl prefixes a failed unit with a bullet, so
-      # $1 would be the bullet and not the unit name -- and this runs exactly
-      # when those units are most likely to be failed.
-      for u in $(systemctl --user --machine="${user}@.host" list-units --all \
-        --plain --no-legend --no-pager 'rclone@*.service' 2>/dev/null \
-        | awk '{print $1}'); do
-        if out=$(systemctl --user --machine="${user}@.host" restart "$u" 2>&1); then
-          logger -t unblock-fuse "restarted $u for $user"
-        else
-          logger -t unblock-fuse "FAILED to restart $u for $user: $out"
-        fi
-      done
+    users=$(loginctl list-users --no-legend) || {
+      logger -t unblock-fuse \
+        "FAILED to list users (exit $?); rclone not remounted"
+      exit 1
+    }
+    # Lines are UID USER LINGER STATE; system users run no rclone. An empty
+    # user would make --machine=@.host target root's own manager.
+    printf '%s\n' "$users" | while read -r uid user _; do
+      [ "${uid:-0}" -ge 1000 ] || continue
+      [ -n "$user" ] || continue
+      restart_rclone "$user"
     done
     ;;
 esac

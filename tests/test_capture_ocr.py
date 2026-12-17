@@ -557,10 +557,9 @@ class OfflineFallbackTests(unittest.TestCase):
             (bin_ / name).chmod(0o755)
         (bin_ / "llama-server").write_text(FAKE_LLAMA_SERVER)
         (bin_ / "llama-server").chmod(0o755)
-        # The watchdog needs bash and tail. Linked in rather than putting /usr/bin
-        # on PATH, so a broken fake fails instead of running the real program.
-        for tool in ("bash", "tail"):
-            (bin_ / tool).symlink_to(f"/usr/bin/{tool}")
+        # The server is started through setpriv. Linked in rather than putting
+        # /usr/bin on PATH, so a broken fake fails instead of running the real one.
+        (bin_ / "setpriv").symlink_to("/usr/bin/setpriv")
         self.env = {
             "PATH": str(bin_),
             "HOME": str(self.root),
@@ -589,7 +588,8 @@ class OfflineFallbackTests(unittest.TestCase):
             os.killpg(proc.pid, signal.SIGKILL)
         proc.communicate()
         pid = self.root / "server.pid"
-        # the fake runs in its own session; never leave it behind
+        # never leave the fake server behind, even if a change moves it out of
+        # the script's process group
         if pid.exists():
             with contextlib.suppress(ProcessLookupError):
                 os.kill(int(pid.read_text()), signal.SIGKILL)
@@ -636,17 +636,13 @@ class OfflineFallbackTests(unittest.TestCase):
         self.assertIn("failed to start", self.notices())
         self.assertIn("failed to load model", self.notices())
         self.assertIn("exiting due to model loading error", self.notices())
-        self.assertNotIn("bash:", self.notices())
 
     def test_server_killed_by_a_signal_says_so(self):
-        # wait -n reports it; only the final wait (the watchdog's tail) is silenced.
         self.env["FAKE_MODE"] = "signal"
         self.assertEqual(self.run_script()[0], 1)
         self.assertIn("User defined signal 1", self.notices())
-        self.assertNotIn("Killed", self.notices())
 
     def test_server_that_dies_silently_says_so(self):
-        # Not bash's report of the watchdog's tail, which it kills on the way out.
         self.env["FAKE_MODE"] = "silent"
         self.assertEqual(self.run_script()[0], 1)
         self.assertIn(
@@ -701,8 +697,8 @@ class OfflineFallbackTests(unittest.TestCase):
         self.assertIn("OCR Copied (offline) - TRUNCATED", self.notices())
 
     def test_killed_caller_takes_the_server_down(self):
-        # SIGKILL and SIGTERM run no finally: only the watchdog can stop the
-        # server, whether it is still starting or already answering.
+        # SIGKILL and SIGTERM run no finally: only the parent-death signal can
+        # stop the server, whether it is still starting or already answering.
         for mode, reached in (
             ("slowstart", "server.pid"),
             ("hang", "request.json"),
@@ -723,7 +719,8 @@ class OfflineFallbackTests(unittest.TestCase):
                         time.sleep(0.05)
                     os.kill(proc.pid, sig)
                     proc.wait()
-                    # tail --pid polls once a second
+                    # the kernel sends it at once; reaping the orphan can lag
+                    # under load
                     deadline = time.monotonic() + 5
                     while self.server_alive():
                         self.assertLess(

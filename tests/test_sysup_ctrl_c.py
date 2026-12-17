@@ -227,6 +227,17 @@ _sysup_nvim_health() { print NVIM-START; sleep 30; }
         )
         self.assertEqual(lock.returncode, 0, "the lock file is still held")
 
+    def test_stderr_reaches_the_terminal_during_and_after_a_run(self):
+        # The lock's open once took the shell's stderr with it, for good. Both
+        # markers are printed by functions, so the echoed command line holds neither.
+        out = self.run_sysup(
+            "paru() { print -r -- PARU-ERROR >&2; }\n"
+            "after() { print -r -- AFTER-ERROR >&2; }",
+            args="; after",
+        )
+        self.assertIn("PARU-ERROR", out)
+        self.assertIn("AFTER-ERROR", out)
+
     def test_the_handler_does_not_outlive_a_finished_run(self):
         out = self.run_sysup(
             "", args="; print -r -- HANDLER=${+functions[TRAPINT]}"
@@ -266,10 +277,11 @@ paru() {{ print PARU-START; sleep 30; }}
         self.assertNotIn("paru failed", out)
         self.assertIn("==> sysup finished with warnings", out)
 
-    def test_a_failing_log_search_counts_as_started(self):
-        # grep exits 2 on an error: that must not read as "nothing started"
+    def test_a_failing_log_read_counts_as_started(self):
+        # an unreadable log must not read as "nothing started"
         out = self.run_sysup(
-            self.paru_stubs("[ALPM] running pacman") + "grep() { return 2; }\n",
+            self.paru_stubs("[ALPM] running pacman")
+            + "tail() { print -r -- '[ALPM] running pacman'; return 1; }\n",
             presses=[("PARU-START", "skipping is unsafe")],
         )
         self.assertIn("skipping is unsafe — stopping sysup", out)

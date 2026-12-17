@@ -91,10 +91,10 @@ if command -v shpool >/dev/null 2>&1; then
   # Fuzzy-find a running shpool session: Enter attaches, Ctrl-D kills it
   # (staying in the picker, list refreshed) without attaching.
   attach() {
-    local session
-    session=$(shpool list --json 2>/dev/null | jq -r '.sessions[].name' | fzf \
-      --prompt="Session (enter: attach, ctrl-d: kill) > " \
-      --bind "ctrl-d:execute-silent(shpool kill {})+reload(shpool list --json 2>/dev/null | jq -r '.sessions[].name')")
-    [[ -n "$session" ]] && shpool attach "$session"
+    local list="shpool list --json | jq -r '.sessions[].name'" session
+    session=$(fzf --prompt="Session (enter: attach, ctrl-d: kill) > " \
+      --bind "start:reload($list)" \
+      --bind "ctrl-d:execute-silent(shpool kill {})+reload($list)")
+    [[ -n $session ]] && shpool attach "$session"
   }
 fi

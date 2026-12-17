@@ -167,6 +167,7 @@ Preserve its password independently. Off-machine backup remains deferred under
 mirrorlist-rank              # the fastest 20 from here; changes nothing
 mirrorlist-rank --install    # install them, keeping a .bak
 mirrorlist-rank -n 5 -c AT   # five fastest Austrian mirrors
+mirrorlist-rank --check      # the listed mirrors Arch reports unhealthy; changes nothing
 ```
 
 Candidate filtering (https/IPv4/completion thresholds), why ranking is one sequential pass

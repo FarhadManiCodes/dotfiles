@@ -43,12 +43,15 @@ row() {
     printf '  works  %s\n' "$label"
     return
   fi
-  # The first line naming the failure; perf's bare "Error:" header says nothing.
+  # The first line naming the failure.
   while IFS= read -r line || [[ -n $line ]]; do
-    [[ $line != Error: && ${line,,} =~ failure|error|denied|not\ supported ]] && {
-      reason=$line
-      break
-    }
+    case ${line,,} in
+      error:) ;; # perf's bare header names nothing
+      *failure* | *error* | *denied* | *'not supported'*)
+        reason=$line
+        break
+        ;;
+    esac
   done <err.txt
   if [[ -z $reason ]]; then
     reason="exit $status"

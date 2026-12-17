@@ -66,19 +66,29 @@ _sysup_header() {
 _sysup_unsafe_to_skip() {
   case $_sysup_guard in
     bgutil) return 0 ;;
-    paru)
-      [[ $_pacman_boundary == *:*:* ]] || return 0
-      local _now
-      _now=$(stat -Lc '%d:%i:%s' /var/log/pacman.log 2>/dev/null) || return 0
-      [[ ${_now%:*} == ${_pacman_boundary%:*} ]] && (( ${_now##*:} >= ${_pacman_boundary##*:} )) || return 0
-      tail -c "+$(( ${_pacman_boundary##*:} + 1 ))" /var/log/pacman.log 2>/dev/null | grep -q 'transaction started'
-      case "${pipestatus[1]}:${pipestatus[2]}" in
-        0:0) return 0 ;; # started
-        0:1) return 1 ;; # log read, nothing started
-        *) return 0 ;;   # could not read the log (tail failed, or grep errored with 2)
-      esac ;;
+    paru) _sysup_pacman_started_since "$_pacman_boundary" ;;
     *) return 1 ;;
   esac
+}
+
+# True if pacman logged "transaction started" after stamp $1, or if that cannot be
+# told (no stamp, log rotated, truncated or unreadable).
+_sysup_pacman_started_since() {
+  _sysup_pacman_log_grown_from "$1" || return 0
+  local _from=$(( ${1##*:} + 1 )) _written # tail counts bytes from 1
+  _written=$(tail -c "+$_from" /var/log/pacman.log 2>/dev/null) || return 0
+  [[ $_written == *'transaction started'* ]]
+}
+
+# A pacman.log stamp is device:inode:bytes, the format config-drift reads too
+# (its twin: log_grown_from in bash/config-drift.d/pacman-transaction.sh).
+# True while the log is still the file stamp $1 names and has not shrunk since.
+_sysup_pacman_log_grown_from() {
+  [[ $1 == <->:<->:<-> ]] || return 1 # not a stamp, e.g. "unavailable"
+  local _now
+  _now=$(stat -Lc '%d:%i:%s' /var/log/pacman.log 2>/dev/null) || return 1
+  [[ ${_now%:*} == "${1%:*}" ]] || return 1 # another file: rotated
+  (( ${_now##*:} >= ${1##*:} ))             # smaller: truncated
 }
 
 sysup() {
@@ -147,9 +157,12 @@ sysup() {
   # sysup in one shell starts with a stale _lockfd=0 that a failed open leaves
   # untouched. Without this line that reads as "lock held" and flocks fd 0,
   # which is stdin.
+  #
+  # The braces keep 2>/dev/null to the open: on a bare exec it would silence the
+  # shell's stderr for good, during sysup and after it.
   local _lock="${XDG_RUNTIME_DIR:-/tmp}/sysup.lock"
   _lockfd=""
-  exec {_lockfd}>"$_lock" 2>/dev/null || _lockfd=""
+  { exec {_lockfd}>"$_lock" } 2>/dev/null || _lockfd=""
   if [[ -z $_lockfd ]]; then
     echo "!! could not open $_lock — continuing WITHOUT the concurrency lock"
   elif ! flock -n $_lockfd; then
@@ -202,7 +215,9 @@ sysup() {
       return 0
     fi
     _sysup_skipped=$_rc
-    _sysup_notes+=("skipped with Ctrl-C: the running command in ${_sysup_step}$([[ $_sysup_guard == paru ]] && print -r -- '; nothing was installed')")
+    local _skip_note="skipped with Ctrl-C: the running command in ${_sysup_step}"
+    [[ $_sysup_guard == paru ]] && _skip_note+='; nothing was installed'
+    _sysup_notes+=("$_skip_note")
     echo; echo "!! Ctrl-C: skipping the running command in ${_sysup_step} (again within 2 s stops sysup)"
     return 0
   }
@@ -256,7 +271,7 @@ _sysup_steps() {
   _status=0
   uv tool upgrade --all || _status=$?
   if (( _status )); then
-    _sysup_note "$_status" "uv tool upgrade failed (exit $_status); tools, including yt-dlp and its token helper, may be outdated or mismatched; see the output above"
+    _sysup_note "$_status" "uv tool upgrade failed (exit $_status); see the output above"
   else
     echo "    All uv tools checked"
   fi
@@ -334,7 +349,8 @@ _sysup_steps() {
   # idempotent (skill and Claude's rule overwritten, the AGENTS.md section replaced) and with
   # --yes asks nothing while ctx7 is logged in; with no usable token it starts a browser login,
   # so each run is bounded by timeout (an external command, hence --foreground for Ctrl-C and
-  # a real ctx7 on PATH, not a function). Skipped after a failed version check or install, so one failure is one warning, not four.
+  # a real ctx7 on PATH, not a function). Skipped after a failed version check or install, so
+  # one failure is one warning, not four.
   if (( _status )); then
     echo "    skipping the ctx7 rule refresh; the version check or install did not finish"
   else

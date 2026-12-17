@@ -20,6 +20,17 @@ _zcompile_stale() {
   return 0
 }
 
+# _source_compiled FILE: source FILE through its compiled copy. Fails only when FILE
+# is missing or unreadable; source's own status is the file's last command, so it is
+# not passed on. Sourced inside a function, as _cached_eval and safe_source already
+# do: a plugin must declare its globals with -g.
+_source_compiled() {
+  [[ -f $1 && -r $1 ]] || return 1
+  _zcompile_stale "$1"
+  source "$1"
+  return 0
+}
+
 # ============================================================================
 # CACHED TOOL INIT
 # ============================================================================
@@ -41,8 +52,7 @@ _cached_eval() {
   fi
   # 2>/dev/null: fzf's integration emits a benign "can't change option: zle"
   # under non-tty `zsh -i -c`; the old `source <(fzf --zsh) 2>/dev/null` hid it.
-  _zcompile_stale "$cache"
-  source "$cache" 2>/dev/null
+  _source_compiled "$cache" 2>/dev/null
 }
 
 # ============================================================================
@@ -135,9 +145,7 @@ bindkey '^e' end-of-line
 # ============================================================================
 
 # 1. Autosuggestions
-if [[ -f ~/.config/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
-  _zcompile_stale ~/.config/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
-  source ~/.config/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+if _source_compiled ~/.config/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh; then
   ZSH_AUTOSUGGEST_STRATEGY=(history completion)
   ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=30
   # Default re-binds every zle widget before each prompt (~13 ms). Bind once at the
@@ -151,15 +159,10 @@ fi
 # Unset, the plugin looks for ~/.cache/fast-syntax-highlighting, finds it missing and
 # falls back to this very path with a `mkdir -p` that forks on every shell start.
 FAST_WORK_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/fsh"
-if [[ -f ~/.config/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh ]]; then
-  _zcompile_stale ~/.config/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh
-  source ~/.config/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh
-fi
+_source_compiled ~/.config/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh
 
 # 3. History Substring Search
-if [[ -f ~/.config/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh ]]; then
-  _zcompile_stale ~/.config/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
-  source ~/.config/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
+if _source_compiled ~/.config/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh; then
   bindkey '^[[A' history-substring-search-up
   bindkey '^[[B' history-substring-search-down
   bindkey -M vicmd 'k' history-substring-search-up
@@ -272,9 +275,9 @@ add-zsh-hook precmd _prompt_env
 # LOAD MODULAR COMPONENTS
 # ============================================================================
 # Load core helpers first
-[[ -f ~/.config/zsh/helpers.zsh ]] && _zcompile_stale ~/.config/zsh/helpers.zsh && source ~/.config/zsh/helpers.zsh
+_source_compiled ~/.config/zsh/helpers.zsh
 # Load aliases
-[[ -f ~/.config/zsh/aliases ]] && _zcompile_stale ~/.config/zsh/aliases && source ~/.config/zsh/aliases
+_source_compiled ~/.config/zsh/aliases
 
 # Load function modules (if any exist)
 for func in ~/.config/zsh/functions/*.zsh(N); do

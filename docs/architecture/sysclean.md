@@ -39,9 +39,18 @@ a root write; this costs milliseconds under a credential already granted, and a 
 go from healthy to failing well inside a quarter.
 
 A missing or non-numeric field is reported as **"health NOT checked"**, never as good
-news — an empty answer must never read as a clean bill. Verified against the real drive's
-output plus fabricated worn/failing/malformed/empty fixtures; all five branches behave.
-Needs `jq`; skips with a message if either tool is absent.
+news — an empty answer must never read as a clean bill. smartctl's exit status is a
+bitmask (`man smartctl`): bits 0-2 (bad command line or failed sudo, device not opened, a
+failed SMART read or checksum) or empty output are "NOT checked" too. The higher bits
+come with a full report. Bit 3 (DISK FAILING) is the verdict `smart_status.passed` also
+holds, so the report prints it as "self-assessment FAILED"; when health is NOT checked,
+bit 3 is still shown on its own line. Bit 6 (error-log entries) is left out on purpose:
+NVMe drives log harmless events too, such as a host's unsupported command, and
+`media_errors` is the count that matters. Bits 4, 5 and 7 are ATA-only. Exits
+126-127 (sudo could not run) and 128 or more (a signal) come from the shell, not smartctl:
+NOT checked, nothing more. Fixtures in `tests/test_sysclean.py` cover these cases, and the
+healthy line was checked against the real drive. Needs `jq`; skips with a message if
+either tool is absent.
 
 Interacts with the off-machine backup gap (`TODO.md`) — a health warning is only
 actionable if there's somewhere to restore from.

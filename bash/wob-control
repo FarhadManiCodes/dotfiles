@@ -47,7 +47,9 @@ case $1 in
   mic-mute)
     wpctl set-mute "$source" toggle
     led platform::micmute "$source"
-    if muted "$source"; then echo "0 mic" >"$pipe"; else echo "100 mic" >"$pipe"; fi
+    level=100
+    muted "$source" && level=0
+    echo "$level mic" >"$pipe"
     ;;
   led-sync)
     led platform::mute "$sink"

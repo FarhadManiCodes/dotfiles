@@ -14,6 +14,12 @@ when working from the repository root.
 - Live configuration is the source of truth. Tracked configs symlink into this checkout, so
   editing the target already changes the live file: confirm with `ls -la` or `readlink`
   before copying back, and do not overwrite independent live changes.
+- Before editing untracked live config directly, make a private backup of the existing file
+  or record that the file or setting was absent. Preserve any symlink and record its resolved
+  target. After editing, verify the saved value and, where observable, the running behavior
+  separately. Record the post-edit file identity and contents or checksum. Before undoing,
+  confirm the path still points to the edited file and the contents still match that record.
+  If either check fails, describe the intervening change and ask how to proceed.
 - Switching branches changes live configuration and can leave dangling links. Preserve
   existing work and inspect affected links when switching.
 - `install.sh` installs user configs without sudo; `install-root.sh` copies root files
@@ -27,7 +33,7 @@ when working from the repository root.
 
 - Commit changes on a non-master branch. PR review must finish before any merge into `master`; an implementation plan's merge step is not permission to skip review. Leave the work on its branch for review.
 
-For Omarchy pull comparisons, read `docs/omarchy-review-local.md` if it exists. It is a local-only workflow guide; decisions belong in `docs/omarchy-update-audit-2026-09.md`.
+For Omarchy pull comparisons, read `docs/omarchy-review-local.md` if it exists. It is a local-only workflow guide; decisions belong in `docs/omarchy-update-audit-2026-09.md`. A pull review appends to that one file on the current non-master branch: no new audit file, `audit-*` branch or worktree. The audit branch rule below does not apply to it.
 
 - Prove a probe can detect something before treating empty output as absence: check
   permissions, names, glob matches including dotfiles, and errors.
