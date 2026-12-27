@@ -6,9 +6,10 @@ reconnects. `--all`/`-a` still selects deep cleanup.
 
 The arguments are checked before that handoff, so a typo starts nothing. With no
 option `sysclean` runs the routine cleanup; with exactly `-a` or `--all`, the
-deep one. `-h` or `--help` on its own prints the usage and returns 0. Any other
-argument list, a mistyped flag or an extra word after `--all` included, prints
-the usage to stderr and returns 2, as `sysup` does.
+deep one. `-h` or `--help` on its own prints the usage to stdout and returns 0.
+Any other argument list, a mistyped flag or an extra word after `--all`
+included, prints the rejected arguments and the `Usage:` line to stderr and
+returns 2, as `sysup` does.
 
 ## CLI release pruning
 

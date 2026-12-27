@@ -133,10 +133,15 @@ class SyscleanTests(unittest.TestCase):
         return result.returncode, result.stdout, result.stderr
 
     USAGE = "Usage: sysclean [-a|--all]\n"
+    HELP = (
+        USAGE
+        + "  no option  safe routine cleanup; keeps rollback packages and active caches\n"
+        + "  -a, --all  deep cleanup; also wipes the uv, npm, ccache and browser caches and old rollbacks\n"
+    )
 
     def test_rejected_arguments_start_nothing(self):
         # Live before the guard: `--al` and `--help` started routine cleanup,
-        # and `--all extra` a deep one.
+        # and `--all extra` a deep one. The backslash case is shown as typed.
         for args in (
             ("--al",),
             ("extra",),
@@ -144,6 +149,7 @@ class SyscleanTests(unittest.TestCase):
             ("-a", "-a"),
             ("",),
             ("-h", "extra"),
+            ("a\\nb",),
         ):
             with self.subTest(args=args):
                 status, out, err = self.run_sysclean(*args)
@@ -163,7 +169,7 @@ class SyscleanTests(unittest.TestCase):
             with self.subTest(flag=flag):
                 status, out, err = self.run_sysclean(flag)
                 self.assertEqual((status, err), (0, ""))
-                self.assertTrue(out.startswith(self.USAGE), out)
+                self.assertEqual(out, self.HELP)
                 self.assertEqual(self.called(), "")
 
     def test_supported_invocations_reach_the_handoff_and_select_their_mode(

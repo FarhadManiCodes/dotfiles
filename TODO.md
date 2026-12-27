@@ -867,7 +867,7 @@ focus to its sender.
 
 ## 42. Reject invalid arguments before maintenance changes
 
-**Requested 2026-12-21.** `sysclean` checks only its first argument. A typo such as `--al` or a help request starts routine cleanup, while `--all extra` starts deep cleanup.
+**Requested 2026-12-21.** `sysclean` checked only its first argument. A typo such as `--al` or a help request started routine cleanup, while `--all extra` started deep cleanup.
 
 **`sysclean` is guarded (2026-12-27).** It now validates the whole argument list before the shpool handoff, as described below; the three tests are in `tests/test_sysclean.py`. The other helpers are still open.
 

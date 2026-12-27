@@ -22,7 +22,8 @@ sysclean() {
   if (($# == 1)) && [[ $1 == (-a|--all) ]]; then
     all=true
   elif (($# != 0)); then
-    print -u2 "sysclean: unknown option: $*"
+    # -r: an argument is shown as typed, not with its backslashes read as escapes.
+    print -ru2 -- "sysclean: unknown option: $*"
     print -u2 'Usage: sysclean [-a|--all]'
     return 2
   fi
