@@ -4,6 +4,13 @@
 shpool session. Closing the terminal leaves cleanup running; `attach` or Mod+A
 reconnects. `--all`/`-a` still selects deep cleanup.
 
+The arguments are checked before that handoff, so a typo starts nothing. With no
+option `sysclean` runs the routine cleanup; with exactly `-a` or `--all`, the
+deep one. `-h` or `--help` on its own prints the usage to stdout and returns 0.
+Any other argument list, a mistyped flag or an extra word after `--all`
+included, prints the rejected arguments and the `Usage:` line to stderr and
+returns 2, as `sysup` does.
+
 ## CLI release pruning
 
 Step 1 keeps Claude's current binary and one fallback. It needs no sudo and

@@ -20,6 +20,7 @@ and a bare `local` repeated in the device loop printing `f=hours`.
 
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -65,6 +66,7 @@ class SyscleanTests(unittest.TestCase):
             LC_ALL="C",
         )
         self.env.pop("NO_COLOR", None)
+        self.env.pop("SHPOOL_SESSION_NAME", None)
 
     # --- harness ---------------------------------------------------------------
 
@@ -103,6 +105,106 @@ class SyscleanTests(unittest.TestCase):
 
     def called(self):
         return self.calls.read_text() if self.calls.exists() else ""
+
+    # --- arguments -------------------------------------------------------------
+
+    # The function head through step 1, with the shpool handoff and step 1 as
+    # recorders: a line in $CALLS means that point was reached.
+    ARGUMENTS = section("sysclean() {", "\n  # 2. Pacman / Paru") + "\n}"
+
+    def run_sysclean(self, *args):
+        script = (
+            PREAMBLE
+            + '_keep_self() { print -r -- "keep $*" >> "$CALLS" }\n'
+            + '_sysup_prune_claude_versions() { print -r -- "prune" >> "$CALLS" }\n'
+            + self.ARGUMENTS
+            + "\nsysclean "
+            + " ".join(shlex.quote(a) for a in args)
+            + "\n"
+        )
+        result = subprocess.run(
+            ["zsh", "-f", "-c", script],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        return result.returncode, result.stdout, result.stderr
+
+    USAGE = "Usage: sysclean [-a|--all]\n"
+    HELP = (
+        USAGE
+        + "  no option  safe routine cleanup; keeps rollback packages and active caches\n"
+        + "  -a, --all  deep cleanup; also wipes the uv, npm, ccache and browser caches and old rollbacks\n"
+    )
+
+    def test_rejected_arguments_start_nothing(self):
+        # Live before the guard: `--al` and `--help` started routine cleanup,
+        # and `--all extra` a deep one. The backslash case is shown as typed.
+        for args in (
+            ("--al",),
+            ("extra",),
+            ("--all", "extra"),
+            ("-a", "-a"),
+            ("",),
+            ("-h", "extra"),
+            ("a\\nb",),
+        ):
+            with self.subTest(args=args):
+                status, out, err = self.run_sysclean(*args)
+                self.assertEqual(status, 2, out + err)
+                self.assertEqual(out, "")
+                self.assertEqual(
+                    err,
+                    "sysclean: unknown option: "
+                    + " ".join(args)
+                    + "\n"
+                    + self.USAGE,
+                )
+                self.assertEqual(self.called(), "")
+
+    def test_help_prints_usage_and_returns_success(self):
+        for flag in ("-h", "--help"):
+            with self.subTest(flag=flag):
+                status, out, err = self.run_sysclean(flag)
+                self.assertEqual((status, err), (0, ""))
+                self.assertEqual(out, self.HELP)
+                self.assertEqual(self.called(), "")
+
+    def test_supported_invocations_reach_the_handoff_and_select_their_mode(
+        self,
+    ):
+        for args, mode in (
+            ((), "SAFE routine"),
+            (("-a",), "DEEP AGGRESSIVE"),
+            (("--all",), "DEEP AGGRESSIVE"),
+        ):
+            with self.subTest(args=args):
+                self.calls.write_text("")
+                status, out, err = self.run_sysclean(*args)
+                self.assertEqual((status, err), (0, ""))
+                self.assertEqual(out, "")
+                self.assertEqual(
+                    self.called(),
+                    "keep sysclean" + "".join(f" {a}" for a in args) + "\n",
+                )
+                # Inside the session the function runs itself: the mode is chosen
+                # and the first cleanup step reached.
+                self.calls.write_text("")
+                self.env["SHPOOL_SESSION_NAME"] = "test"
+                try:
+                    status, out, err = self.run_sysclean(*args)
+                finally:
+                    del self.env["SHPOOL_SESSION_NAME"]
+                self.assertEqual((status, err), (0, ""))
+                self.assertTrue(
+                    out.splitlines()[0].startswith(
+                        f"==> Running {mode} system cleanup"
+                    ),
+                    out,
+                )
+                self.assertEqual(self.called(), "prune\n")
 
     # --- step 2: partial downloads --------------------------------------------
 

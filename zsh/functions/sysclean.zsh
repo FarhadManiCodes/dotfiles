@@ -5,17 +5,35 @@
 #   sysclean --all  # Deep aggressive cleanup (wipes uv/ccache/web caches & old rollbacks)
 #   sysclean -a     # Same as --all
 #
+#   sysclean -h     # Print usage
+#
 # Step 3 removes packages and is not gated by --all, so pacman is left to prompt.
 
 sysclean() {
+  # Checked before the shpool handoff: a typo must not start a cleanup, and
+  # --all with something after it must not start a deep one.
+  local all=false
+  if (($# == 1)) && [[ $1 == (-h|--help) ]]; then
+    print 'Usage: sysclean [-a|--all]'
+    print '  no option  safe routine cleanup; keeps rollback packages and active caches'
+    print '  -a, --all  deep cleanup; also wipes the uv, npm, ccache and browser caches and old rollbacks'
+    return 0
+  fi
+  if (($# == 1)) && [[ $1 == (-a|--all) ]]; then
+    all=true
+  elif (($# != 0)); then
+    # -r: an argument is shown as typed, not with its backslashes read as escapes.
+    print -ru2 -- "sysclean: unknown option: $*"
+    print -u2 'Usage: sysclean [-a|--all]'
+    return 2
+  fi
+
   [[ -n ${SHPOOL_SESSION_NAME:-} ]] || {
     _keep_self sysclean "$@"
     return
   }
 
-  local all=false
-  if [[ "$1" == "-a" || "$1" == "--all" ]]; then
-    all=true
+  if [[ $all == true ]]; then
     echo "==> Running DEEP AGGRESSIVE system cleanup (--all)"
   else
     echo "==> Running SAFE routine system cleanup (use 'sysclean -a' for deep wipe)"
