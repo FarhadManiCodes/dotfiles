@@ -56,6 +56,7 @@ Off-machine backup remains deferred.
 | 39. Packages from outside the repos | Opened 2026-11-27; low priority, nothing decided | Check whether `config-drift` or `sysup` should report an unexpected one |
 | 40. Standalone pacman check sees only the last transaction | Opened 2026-11-27; nothing decided | Choose how far back a standalone `config-drift` run looks, then test it |
 | 41. Pre-transaction hook output is misplaced | Opened 2026-11-27; nothing decided | Start each transaction block where pacman starts it, then test with the snapshot hook |
+| 42. Reject invalid maintenance arguments | Requested 2026-12-21 | Guard `sysclean` first, then the installers, Zsh plugin updater and virtualenv removal helper |
 
 ## 1. Off-machine backup
 
@@ -563,6 +564,10 @@ path is chosen, with no heavy dependency pulled in.
 
 **Acceptance criteria:** exercise the real orchestration with isolated command substitutes and temporary homes: an early update replaces a helper with a compatible version, an incompatible or missing version, or fails after partially changing fixture state. Confirm later steps either use a supported dependency or stop/skip with a clear reason; partial work never becomes an unqualified success. Check non-zero final status where appropriate, accurate failure summaries and actionable retry instructions; retries must not blindly repeat unsafe completed actions. Prove fixtures reached the intended transition and assert resulting files/calls as well as messages. Report existing protections, demonstrated gaps and coverage limits; recommend only evidence-backed changes. Do not run live `sysup`, upgrade packages, alter repositories or replace real tools as a test.
 
+**Runtime-split example (2026-12-21).** When Arch moved .NET 10 to `dotnet-runtime-10.0`, Omarchy's package refresh could fail on machines where Pinta still needed .NET 10 and the removal migration had yet to run. Omarchy included the versioned runtime in that earlier package transaction when Pinta was installed, then removed Pinta and dropped runtimes only when the package manager's removal preview succeeded. [Omarchy commit `882c10928`](https://github.com/basecamp/omarchy/commit/882c10928fea09260583178c4689cc7c25c226b5).
+
+**Isolated case to check.** Use a fixture with an installed app that still needs an older runtime and a repository that moves that runtime to a versioned package. Test the upgrade before any later cleanup, with and without the versioned dependency available. Verify the app remains usable when its dependency is resolved. If resolution fails, verify that `sysup` reports the package transaction failure and does not proceed as if the upgrade succeeded. Neither Pinta nor a .NET runtime is installed here. Item 39 separately covers packages that disappear from the repositories and may show up in the AUR.
+
 ## 27. Run ptipython from the venv, with numpy, polars and SymPy preloaded
 
 **Requested 2026-10-27, after Herdr Milestone 0.** The user's Python REPL is `ptipython`. The only copy is the `ptpython` uv tool, whose environment has no IPython, so it stops with "IPython not found"; and a uv tool runs its own interpreter, so even `ptpython` cannot import an activated venv's packages (tested 2026-10-27: `ModuleNotFoundError: No module named 'polars'` with a venv that has polars active).
@@ -857,3 +862,21 @@ focus to its sender.
 **What is wrong.** libalpm runs PreTransaction hooks before it logs `[ALPM] transaction started`, and both block splitters in `bash/config-drift.d/pacman-transaction.sh` cut at that line. This happens on every transaction here: `05-snap-pac-pre.hook` (the pre-update snapshot) runs first. In a `sysup` run, the first transaction's pre-hook output is dropped. A later transaction's pre-hook output is checked as part of the transaction before it. In a standalone run, the last transaction's pre-hook output is dropped. A failed pre-update snapshot printing `==> ERROR` would not be seen.
 
 **To check.** Start a block at the `[PACMAN] Running` line, or at the first `[ALPM] running` after the previous `transaction completed`. Confirm against the real log that the replay still flags only the known 2025-11-20 failure, and add one test with an error in a pre-transaction hook.
+
+## 42. Reject invalid arguments before maintenance changes
+
+**Requested 2026-12-21.** `sysclean` currently checks only its first argument. A typo such as `--al` or a help request starts routine cleanup, while `--all extra` starts deep cleanup.
+
+**Behavior to implement.** Validate the full argument list before starting shpool or invoking any cleanup step. Keep routine cleanup with no arguments and deep cleanup with exactly `-a` or `--all`. A standalone `-h` or `--help` prints usage and returns success. Any other argument list prints usage to stderr and returns 2, following the existing `sysup` convention.
+
+**Acceptance criteria.** In isolated `tests/test_sysclean.py` fixtures, exercise help, a misspelled flag, an unexpected operand and an extra argument after `--all`. Verify their exit statuses and that none starts a shpool session or reaches a cleanup step. Verify the three supported cleanup invocations still select their existing modes with stubbed commands.
+
+**Other findings.**
+
+- [`install.sh`](install.sh) and [`install-root.sh`](install-root.sh) ignore arguments. A help request or unsupported option can start user or system configuration installation. These are the next priority after `sysclean`.
+- [`zsh/update-plugins.sh`](zsh/update-plugins.sh) ignores arguments and can start cloning or pulling plugins. Lower priority.
+- [`vr`](zsh/functions/virtualenv.zsh) uses the first argument as the environment name and ignores extra arguments. It prompts before deletion, so this is lower priority. Require exactly one environment name for removal and keep the confirmation.
+
+The installers and plugin updater should keep their no-argument behavior, show usage for standalone help, and reject unsupported arguments before doing work. Verify help and invalid invocations in isolation with no configuration writes, plugin updates or environment deletion. `sysup`, `herdr-cargo` and `powermenu` already reject unsupported arguments.
+
+**Omarchy reference:** [`f4a154927`](https://github.com/basecamp/omarchy/commit/f4a154927226b9283315300bb5a5dff1620c4d22) rejects extra arguments to its package-cache prune helper before it runs.

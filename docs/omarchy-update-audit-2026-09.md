@@ -543,3 +543,26 @@ Fast-forward at 21:37 CET. Screened the subjects and changed-file lists for the 
 - **Final pass.** Active audio-port handling (`fc1dfd30d`, `b1f701195`), notification write retries (`6fbd698ed`), terminal reload targeting (`c0f72f583`) and locale-independent command validation (`1453e720f`) produced no additional change. The remaining desktop, boot, hardware, Voice, games and translation work produced no local adoption candidate.
 
 Discussion complete through `308f72900` for this pull.
+
+### 2026-12-21: `308f72900..88171d050` (199 commits)
+
+Fast-forward at 09:48 CET. Screened subjects and changed-file lists for all 199 commits, including 58 merges and 12 translation updates. Read relevant diffs, compared local source and package/configuration state, and used shell substitutes for the `sysclean` handoff and `wob-control` failure checks. No live cleanup, upgrade, audio change or desktop test was run.
+
+**Recorded for follow-up**
+
+- **Validate maintenance arguments before making changes** (`f4a154927`, `fd6848166`). [TODO item 42](../TODO.md#42-reject-invalid-arguments-before-maintenance-changes) prioritizes `sysclean`, then both dotfiles installers, with the Zsh plugin updater and `vr` lower priority. A stub confirmed that help, a mistyped flag and an extra operand currently reach the shpool handoff.
+- **Resolve an older runtime during the upgrade** (`882c10928`). [TODO item 26](../TODO.md#26-investigate-sysup-dependencies-across-upgrades-and-partial-failures) adds an isolated fixture for an app that still needs a runtime moved to a versioned package. Test resolution and failure reporting before later cleanup could run. Pinta and .NET were absent locally.
+
+**Discussed without a new TODO**
+
+- **Preflight Herdr layouts** (`ed323953f`) and **keep rollback under the write lock** (`f8b80c269`). Herdr Milestone 5 already calls for no half-built layout when an agent executable is missing. TODO item 17 already calls for a lock across bibliography updates and staging Docs downloads before replacement.
+- **Browser sign-in from an isolated home** (`a0b18be7c`) and **approval tied to a specific desktop action** (`00c298237`, `4d75d999e`). Keep these techniques for a demonstrated isolated login issue or future agent control of the live desktop. TODO item 20 concerns which Firefox window receives a link. The Herdr plan only uses automation in a disposable GUI test session.
+- **Fingerprint feedback and PSR** (`950c0ec74`, `88171d050`). Keep swaylock and the current AMD boot flag. TODO items 15 and 38 already cover the relevant recovery and display measurements.
+- **Wi-Fi defaults and reconnect** (`8ae575269`, `73a9cb057`, `0e68d4fc9`). Live and tracked configs request Germany, the time zone is Europe/Berlin, and iwd already recovered automatically in the logged router-drop case. The Intel BE211 power-save change targets a different adapter.
+- **OSD return status** (`be4bf5620`). A stub confirmed `wob-control` returns success for an unsupported argument and after a failed volume adjustment when the display step succeeds. Discussed as low priority.
+- **Disk image and file-share input validation** (`0e9f6037c`, `e90ced9af`). No matching raw disk-image writer was found. TODO item 19 is about text sharing, and LocalSend is absent.
+- **Remove the active theme and bridge multiple tailnets** (`8c31a0dee`, `3cb8b6154`). The local theme toggle selects between two tracked variants. Tailscale is absent, and no need for two simultaneous private networks was identified.
+- **Voice model readiness** (`5827a9bc5`). Local `dictate` already downloads missing models on demand and retains recorded audio on model failure. A distinct download message may be useful if cold-start feedback becomes confusing.
+- **Remaining groups.** Omarchy's Quickshell/Hyprland menus and overlays, Gemini account tooling, agent desktop and voice integration, game handling, Apple/ASUS/Snapdragon hardware changes, documentation and translations yielded no additional local adoption candidate.
+
+Discussion complete through `88171d050` for this pull.
