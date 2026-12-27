@@ -62,13 +62,28 @@ empty socket table.
 it was **byte-identical to the shipped default** until then (verified by diffing
 against `etc/pacman.conf` extracted from `pacman-7.1.0.r9.g54d9411-2-x86_64.pkg.tar.zst`;
 `pacman -Qkk pacman` agreed with "0 altered files"). The tracked copy differs from
-upstream in **exactly two uncommented lines**, and is kept that way deliberately so
-that `diff /etc/pacman.conf /etc/pacman.conf.pacnew` shows only what upstream changed:
+upstream in **three uncommented lines**, and is kept that way deliberately so
+that `diff /etc/pacman.conf /etc/pacman.conf.pacnew` shows only what upstream changed
+beside these local lines, including the hold's four lines for as long as the hold exists
+(re-measured 2026-12-27 against `pacman-7.1.0.r9.g54d9411-4-x86_64.pkg.tar.zst`):
 
 ```
-33c33   #Color            ->  Color
-36c36   #VerbosePkgLists  ->  VerbosePkgLists
+25c25,28   #IgnorePkg   =   ->  IgnorePkg   = linux-firmware-atheros   (plus three comment lines)
+33c36      #Color            ->  Color
+36c39      #VerbosePkgLists  ->  VerbosePkgLists
 ```
+
+`IgnorePkg` is a temporary hold, added 2026-12-27. `linux-firmware-atheros`
+20261224-1 does not start this machine's Wi-Fi card (Qualcomm QCNFA765, WCN6855
+hw2.1): six of the nine boots between 2026-12-27 21:34 and 22:16 logged
+`ath11k_pci … failed to power up mhi: -110` with no `wlan0`; of the other three boots,
+one was powered off about a second into probing and two stopped in emergency mode
+when `/boot` failed to mount, before the driver ran. Five of the failing boots ran kernel
+7.3.11-arch1-2, the same kernel that works with 20261124-1, and the sixth ran
+`linux-lts` (6.18.71-2-lts) and failed the same way, so booting the LTS kernel does not
+avoid this. For this card the two packages differ only in
+`WCN6855/hw2.0/amss.bin.zst`. The hold keeps `sysup` from reinstalling it.
+Upstream: kernel Bugzilla 222492; the removal test is item 43 in `TODO.md`.
 
 `VerbosePkgLists` is the one that earns the edit — it turns the upgrade confirmation
 into a table with old version, new version, net change and download size per package,
@@ -102,7 +117,7 @@ baseline.
 
 | Path | Why |
 |---|---|
-| `pacman.conf` | **Package-owned and modified** — see the exceptions section above. Differs from the shipped default in two lines only: `Color` and `VerbosePkgLists`. |
+| `pacman.conf` | **Package-owned and modified** — see the exceptions section above. Differs from the shipped default in three uncommented lines: `Color`, `VerbosePkgLists`, and a temporary `IgnorePkg` hold on `linux-firmware-atheros` (2026-12-27). |
 | `nftables.conf` | The firewall. The stock Arch example unmodified: default-drop input, `inet` so one ruleset covers v4 and v6. `forward` is accept but **inert** — `ip_forward=0` and no host bridge, and rootless podman's networks live in a user netns the host forward chain never sees. It is not there for containers. Verified 2026-09-18: `nft list ruleset` shows `inet filter` as the only table. No SSH rule — no sshd. |
 | `iwd/main.conf` | `EnableNetworkConfiguration=true` + `NameResolvingService=systemd`. **Without it iwd does not configure networking at all.** Credentials live in `/var/lib/iwd/*.psk` and are deliberately not here. |
 | `systemd/system/iwd.service.d/override.conf` | 2s `ExecStartPre` buffer for the hardware to wake, plus `Restart=on-failure`. |

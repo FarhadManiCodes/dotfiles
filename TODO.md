@@ -57,6 +57,8 @@ Off-machine backup remains deferred.
 | 40. Standalone pacman check sees only the last transaction | Opened 2026-11-27; nothing decided | Choose how far back a standalone `config-drift` run looks, then test it |
 | 41. Pre-transaction hook output is misplaced | Opened 2026-11-27; nothing decided | Start each transaction block where pacman starts it, then test with the snapshot hook |
 | 42. Reject invalid arguments before maintenance changes | `sysclean` guarded 2026-12-27, on `fix-sysclean-arguments`; the rest open | Guard the installers, Zsh plugin updater and virtualenv removal helper |
+| 43. Remove the `linux-firmware-atheros` hold | Held 2026-12-27 at 20261124-1 | Wait for a fixed release, then upgrade and cold-boot test before removing `IgnorePkg` |
+| 44. Two boots stopped in emergency mode because `/boot` did not mount | Found 2026-12-27; cause unknown | Check whether it recurs; if it does, find what removed `vfat` support before the mount |
 
 ## 1. Off-machine backup
 
@@ -884,3 +886,32 @@ focus to its sender.
 The installers and plugin updater should keep their no-argument behavior, show usage for standalone help, and reject unsupported arguments before doing work. Verify help and invalid invocations in isolation with no configuration writes, plugin updates or environment deletion. `sysup`, `herdr-cargo` and `powermenu` already reject unsupported arguments.
 
 **Omarchy reference:** [`f4a154927`](https://github.com/basecamp/omarchy/commit/f4a154927226b9283315300bb5a5dff1620c4d22) rejects extra arguments to its package-cache prune helper before it runs.
+
+## 43. Remove the `linux-firmware-atheros` hold
+
+**Opened 2026-12-27. The hold is in place; nothing else to do until a fixed firmware release exists.**
+
+**What is wrong.** `linux-firmware-atheros` 20261224-1 does not start this machine's Wi-Fi card (Qualcomm QCNFA765, WCN6855 hw2.1). After the 2026-12-25 upgrade, six of the nine boots between 2026-12-27 21:34 and 22:16 logged `ath11k_pci … failed to power up mhi: -110` and `probe with driver ath11k_pci failed with error -110`, so no `wlan0` existed; of the other three boots, one was powered off about a second into probing and two stopped in emergency mode when `/boot` failed to mount, before the driver ran. `linux-lts` (6.18.71-2-lts) is one of the six that failed: booting the LTS kernel does not avoid this. The same kernel, 7.3.11-arch1-2, worked before with 20261124-1 and again after the downgrade, and for this card the two packages differ only in `WCN6855/hw2.0/amss.bin.zst`. Reported upstream as [kernel Bugzilla 222492](https://bugzilla.kernel.org/show_bug.cgi?id=222492); the report on the Arch forum is [topic 315910](https://bbs.archlinux.org/viewtopic.php?id=315910).
+
+**What is done.** `IgnorePkg = linux-firmware-atheros` in `etc/pacman.conf` keeps `sysup` from reinstalling 20261224-1. The machine is on 20261124-1, downgraded from the Arch Linux archive.
+
+**Removal steps.** Do them in this order, and only once a release newer than 20261224-1 is in the repositories. A newer release is not proof of a fix: one person on the forum thread reports a later `-2` build still leaving the Wi-Fi missing.
+
+1. Remove the `IgnorePkg` line and its comment from `etc/pacman.conf`, and apply the file with `sudo install -m 0644 -o root -g root etc/pacman.conf /etc/pacman.conf`. Check with `diff /etc/pacman.conf etc/pacman.conf`.
+2. Run `sysup`, or `sudo pacman -Syu linux-firmware-atheros`. Without the refresh, `pacman -S` would read the local sync database, which still offers 20261224-1. Confirm `pacman -Q linux-firmware-atheros` shows a version newer than 20261224-1 before going on.
+3. Shut down fully, unplug the charger, wait 30 seconds or more, then power on. A normal reboot was not enough for several people on the thread when switching between these firmware versions.
+4. Confirm the card started: `journalctl -b -k -g ath11k` shows a `fw_version` line and no `failed to power up mhi`. Then confirm `wlan0` connected.
+
+**If step 4 fails:** put the `IgnorePkg` line and its comment back in `etc/pacman.conf`, apply it to the live file exactly as in step 1 (`sudo install -m 0644 -o root -g root etc/pacman.conf /etc/pacman.conf`, then check `diff /etc/pacman.conf etc/pacman.conf` prints nothing), and reinstall 20261124-1 with `sudo pacman -U /var/cache/pacman/pkg/linux-firmware-atheros-20261124-1-any.pkg.tar.zst` (it was in the cache on 2026-12-27; otherwise use the archive link in the Arch forum thread). Then repeat the full shutdown in step 3. Editing only the tracked file leaves the live file unheld, and the next `sysup` would install the broken release again.
+
+**Acceptance criteria.** A release newer than 20261224-1 boots with the `fw_version` line present and `wlan0` connected, checked after a full power-off. Then remove the hold here and in `etc/README.md` and `docs/system-notes.md`, which both say the file differs from the shipped default in three uncommented lines.
+
+## 44. Two boots stopped in emergency mode because `/boot` did not mount
+
+**Found 2026-12-27 while diagnosing item 43. Cause unknown. Nothing to do unless it happens again.**
+
+**What happened.** Two boots on 2026-12-27, at 22:12 (kernel 7.3.11-arch1-2) and 22:14 (kernel 6.18.71-2-lts), reached emergency mode during the Wi-Fi troubleshooting. Both logged `mount: /boot: unknown filesystem type 'vfat'.` and `Failed to mount /boot.`, and neither reached the Wi-Fi driver. The boot at 22:07 and the boot at 22:16 on the same kernels mounted `/boot` normally, and every boot since has as well.
+
+**What is not known.** Why `vfat` was unavailable in those two boots only. They came between other reboots of the same kernels, so it is not a missing kernel module in the installed images, and it is not the firmware: the Wi-Fi failure in item 43 happens later, after `/boot` is mounted. The journal does not record what was tried in the boot that ended at 22:11.
+
+**If it happens again:** before rebooting out of emergency mode, note the kernel and run `journalctl -b -k -g 'vfat|fat'` and `lsmod | grep -E 'vfat|fat'` from the emergency shell. Then check item 40, since a failed initramfs rebuild is one way a module can go missing.
