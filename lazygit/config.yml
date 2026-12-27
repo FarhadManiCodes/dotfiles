@@ -56,9 +56,15 @@ git:
   autoFetch: true
   autoRefresh: true
   # Log view
-  branchLogCmd: 'git log --graph --color=always --abbrev-commit --decorate --date=relative --pretty=medium {{branchName}} --'
-  allBranchesLogCmds:
-    - 'git log --graph --all --color=always --abbrev-commit --decorate --date=relative  --pretty=medium'
+  branchLogs:
+    - customLogCommand: 'git log --graph --color=always --abbrev-commit --decorate --date=relative --pretty=medium {{branchName}} --'
+      # A wrapped line breaks up the graph; lazygit's default is to wrap.
+      wrapLines: false
+    - {}
+  allBranchesLogs:
+    - customLogCommand: 'git log --graph --all --color=always --abbrev-commit --decorate --date=relative  --pretty=medium'
+      wrapLines: false
+    - {}
 os:
   # editPreset sets edit / editAtLine / editAtLineAndWait / openDirInEditor in
   # one go. The old editCommand / editCommandTemplate keys do not exist in
@@ -85,7 +91,7 @@ customCommands:
     output: terminal
 keybinding:
   universal:
-    quit: 'q'
+    quit: ['q', <ctrl+c>]
     return: '<esc>'
   files:
     # Use 'M' to open Neovim 3-pane merge tool for conflicts
