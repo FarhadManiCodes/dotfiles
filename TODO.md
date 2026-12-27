@@ -56,7 +56,7 @@ Off-machine backup remains deferred.
 | 39. Packages from outside the repos | Opened 2026-11-27; low priority, nothing decided | Check whether `config-drift` or `sysup` should report an unexpected one |
 | 40. Standalone pacman check sees only the last transaction | Opened 2026-11-27; nothing decided | Choose how far back a standalone `config-drift` run looks, then test it |
 | 41. Pre-transaction hook output is misplaced | Opened 2026-11-27; nothing decided | Start each transaction block where pacman starts it, then test with the snapshot hook |
-| 42. Reject invalid maintenance arguments | Requested 2026-12-21 | Guard `sysclean` first, then the installers, Zsh plugin updater and virtualenv removal helper |
+| 42. Reject invalid arguments before maintenance changes | `sysclean` guarded 2026-12-27, on `fix-sysclean-arguments`; the rest open | Guard the installers, Zsh plugin updater and virtualenv removal helper |
 
 ## 1. Off-machine backup
 
@@ -867,7 +867,9 @@ focus to its sender.
 
 ## 42. Reject invalid arguments before maintenance changes
 
-**Requested 2026-12-21.** `sysclean` currently checks only its first argument. A typo such as `--al` or a help request starts routine cleanup, while `--all extra` starts deep cleanup.
+**Requested 2026-12-21.** `sysclean` checks only its first argument. A typo such as `--al` or a help request starts routine cleanup, while `--all extra` starts deep cleanup.
+
+**`sysclean` is guarded (2026-12-27).** It now validates the whole argument list before the shpool handoff, as described below; the three tests are in `tests/test_sysclean.py`. The other helpers are still open.
 
 **Behavior to implement.** Validate the full argument list before starting shpool or invoking any cleanup step. Keep routine cleanup with no arguments and deep cleanup with exactly `-a` or `--all`. A standalone `-h` or `--help` prints usage and returns success. Any other argument list prints usage to stderr and returns 2, following the existing `sysup` convention.
 
