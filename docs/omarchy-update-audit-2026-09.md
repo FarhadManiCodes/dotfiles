@@ -566,3 +566,43 @@ Fast-forward at 09:48 CET. Screened subjects and changed-file lists for all 199 
 - **Remaining groups.** Omarchy's Quickshell/Hyprland menus and overlays, Gemini account tooling, agent desktop and voice integration, game handling, Apple/ASUS/Snapdragon hardware changes, documentation and translations yielded no additional local adoption candidate.
 
 Discussion complete through `88171d050` for this pull.
+
+### 2026-12-27: `88171d050..412fc7bde` (319 commits)
+
+Fast-forward at 20:10 CET. Screened the subjects and changed-file lists of all 319 commits, including 49 merges and 50 translation updates. Read the diffs of about 20 that looked transferable and compared them with the dotfiles, `pacman.log` and mako's source. No live notification, audio, keyring or desktop test was run.
+
+**Recorded for follow-up**
+
+- **Match a notification click to the sender by PID before its name** (`e7ed59e21`, `49161bd3b`, `61fbe3809`, `4b6393720`). A window with the same name as the sender could take focus first, so Omarchy now matches by PID and falls back to app name or desktop entry only when no window has that PID. [TODO item 33](../TODO.md#33-return-to-the-window-that-sent-a-notification) already carries the exact Niri window ID, which needs no guess; it now records the same PID-first order for a sender that cannot supply one. `niri msg -j windows` reports each window's `pid`.
+
+**Discussed and skipped by the user**
+
+- **Check that the Arch signing keys are trusted after an update** (`4d9abe893`). Omarchy repopulates a keyring whose keys lost trust and verifies the result. Here `archlinux-keyring` was last upgraded on 2026-12-05, and `pacman.log` holds no unknown-trust or invalid-signature line. The pattern is pacman's message text as known from its source, not a line seen in this log. The keyring itself was not inspected. The check would run as root on every update for a failure that has not occurred here.
+- **Transcribe saved audio and video** (`ab0883149`). It needs `whisper.cpp`, which is not installed, and a model download.
+
+**Checked: already handled or set differently**
+
+- **Urgency decides how long a notification stays** (`5c7bdc34c`). The Mako config already maps low to 6 s, normal to 10 s and critical to no auto-dismiss. Critical notifications match the `[urgency=high]` section: mako 1.11.0, the installed version, reads `high` as `critical` and compares the urgency exactly. This was read from mako's source, not tested on the desktop.
+- **Help and argument handling** (22 commits, `412fc7bde` to `1a6f81ce1` and `15faa31c1`, `45600c3d5`). TODO item 42 already covers `sysclean`, both installers, the plugin updater and `vr`. Omarchy prints usage to stderr and exits 1; item 42 keeps exit 2 to match `sysup`. Its one value check, a name allowed against a fixed list (`2658b64d0`), matches the `vr` name check already planned there.
+- **Volume above 100%** (`cd697e5ce`) and **progress validation for the on-screen display** (`b6413bf0e`). `wob-control` caps raising at 100% (`wpctl set-volume -l 1.0`) and computes the values it sends to wob.
+- **Fixed names in `/tmp`** (`7d1165894`). The only `/tmp` path left in the scripts is a `mktemp` template in `bash/tmux-cpp-tools`.
+- **OpenCode usage collectors** (`835cd50e5`, `8cacf4fdd`, `9fd2ee791`, `508130fcf`, `5444d73ae`, `984702958`, `fb436ae5d`, `806b54852`). Nothing in the dotfiles reads `opencode.db`.
+- **Translated picture-in-picture titles** (`8b3efdbe0`). Firefox here has no language pack or locale override, so the English title matched by the niri rule is expected to hold. Not checked live.
+
+**Reviewed and skipped**
+
+- **Kyber scoped to non-rotational disks** (`06c4b7aeb`). The decision of 2026-09-28 to keep `none` stands.
+- **Balanced CPU floor** (`1a7edf967`). It concerns efficiency cores on Apple Silicon.
+- **Recording output folder** (`ef1c2cd9e`, `c42f5a83b`). Recordings go to a fixed directory under `$HOME`.
+- **Test isolation** (`edf3e1245`) and the test race fixes (`b138f8af8`, `5e6f0e2de`, `3beebc2d5`, `6960d8e87`, `84bb7a820`, `683050018`). The polkit fix concerns a Quickshell test shell; no local test starts a polkit agent. TODO item 21 already holds the lesson about waiting for the state a test checks.
+- **Dictation and local voice models** (`0b30f8786`, `f0f2c5af1`, `03ffe599d`, `e0aac9e9d`, `f105568fe`, `65f8e7022`). The toggle dictation decision stands, and the voice model message was discussed on 2026-12-21.
+- **Package swaps that keep the session alive** (`30b046fdd`, `6b8186956`, `3f32059a6`). TODO item 28 covers the local notice for replaced binaries.
+- **Wi-Fi power save** (`79890e73a`, `a6e9146ba`, `d5d541528`). Other adapters; power save is already on here.
+- **Remaining groups.** Themes, cursors, screensavers, startup sounds, the dock, the window list and Theme Studio; the agents desktop, accounts and installers; the install and remove menus; Omarchy's boot loader and Secure Boot; the removed Android phone control; hardware this machine does not have; the manual, CI and translations.
+
+**Closer look (same day):** the remaining commits were read again by changed-file list and diff, outside the desktop shell and the manual.
+
+- **Memory that the AMD NPU driver locks** (`a20789dd7`). `amdxdna` counts the memory a model uses as locked, so Omarchy lets a user's services ask for 2 GiB where 8 MiB is the default. Here the module is loaded, but no local model runs on the NPU: the OCR fallback and the commit-time semantic scan use the GPU through Vulkan and work under the current limit. Nothing changed; the limit is the first thing to check if a model ever runs on the NPU.
+- **No further candidate.** `bin/`, `etc/`, `install/`, `migrations/` and `docs/` added nothing beyond the items above. `default/computer`, `cmd`, `default/studio`, `default/games` and `default/phone` are Omarchy Cloud, the theme engine, Theme Studio and the removed phone control.
+
+Discussion complete through `412fc7bde` for this pull.

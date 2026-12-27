@@ -729,6 +729,8 @@ short after a large update.
 
 **Omarchy finding:** Searching for `fantasi` matched any Hyprland window class or title containing that word, so a window that merely mentioned Fantasi could receive focus. The agents panel now passes the anchored pattern `^fantasi$` to `bin/omarchy-launch-or-focus`. The helper focuses the address of the first matching window or launches the app if none matches. Two windows with the same class or title can still match. [Omarchy commit `0558c72c4`](https://github.com/basecamp/omarchy/commit/0558c72c416fd08f3daa06bf6a6c21b27f1543a5)
 
+**Later Omarchy refinement (`e7ed59e21`, `49161bd3b`):** a click now matches the sender's window by PID first and falls back to app name or desktop entry only when no window has that PID, because a window with the same name could go urgent first and take focus. The window ID carried in the action needs no such guess. For a sender that cannot supply one, such as the Herdr pane follow-up, use the same order: match by PID first, and by app ID only when no window has that PID. `niri msg -j windows` reports each window's `pid`.
+
 **Local approach to investigate:** Identify the originating Niri window when the notification
 is sent, then carry its window ID and a compositor-instance identifier into the action.
 Check where the sender can reliably get both, including when another window already has
