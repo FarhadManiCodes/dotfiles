@@ -319,9 +319,9 @@ System-level choices that aren't captured in any config file:
   depended on it. To bring it back: `paru -S aocl-gcc`, then follow the checklist in
   [AOCL](architecture/aocl.md). Without it a CMake `BLA_VENDOR=AOCL_mt` project will not
   configure.
-- **`rust` (303 MiB) is not removable as an unused toolchain**: `paru` is written in Rust and depends on
-  `libalpm.so>=14`, so it needs rebuilding whenever pacman bumps that soname. Keeping rust
-  installed avoids re-fetching it each time.
+- **`rust` (303 MiB) is not removable as an unused toolchain**: `paru` is written in Rust and
+  depends on `libalpm.so>=14`, so it needs rebuilding whenever pacman bumps that soname. Keeping
+  rust installed avoids re-fetching it each time.
 - **`shpool` is installed with `cargo install shpool`**, not from the AUR. The resulting
   `~/.cargo/bin/shpool` is intentionally untracked and must be recreated on a rebuild. It
   backs the `keep`/`lg` zsh functions and the Mod+A restore picker; `shpool.socket` is the

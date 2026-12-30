@@ -130,8 +130,8 @@ time of its binary, the references in this repo and the package database.
   nothing. It traces library calls only in dynamically linked programs, so it does nothing for
   the static `pandoc-bin` and `shellcheck-bin`; for C++, a `gdb` breakpoint on the function
   gives the same information. To bring it back: `pacman -S ltrace`.
-- **`entr` — skipped.** Never installed. `inotify-tools` and the event-driven notifiers cover
-  rerun-on-change.
+- **`entr` — skipped.** Not installed, and no install appears in the pacman log, which starts
+  2025-11-20. `inotify-tools` and the event-driven notifiers cover rerun-on-change.
 - **`pv` — kept, unused so far.** Installed 2026-11-03 for the trial and not run since: the
   binary's access time is the install moment and no script in this repo calls it. It stays
   installed at 0.4 MiB until a data pipeline needs a progress or throughput report. If none
