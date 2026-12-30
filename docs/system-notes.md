@@ -301,11 +301,28 @@ System-level choices that aren't captured in any config file:
 - **`spdlog` (explicit) is needed by `~/learning/SciCpp`**: nothing in this repo or the package
   database requires it, but chapter 1 of SciCore has `find_package(spdlog REQUIRED)` (the `basics/` and
   `benchmarks/` `spdlog_*` examples), so configure fails without it. Don't suggest it as an orphan.
-- **Go toolchain intentionally not installed**: `go` was removed (unused, ~215 MiB). The nvim
-  config still carries dormant Go entries (treesitter parser, `init.lua` formatting block,
-  `autocmds.lua` indent rule) plus a `[golang]` starship module — these only activate on `.go`
-  files and are kept on purpose for if Go is picked up later. Not a misconfiguration; leave
-  them.
+- **`go` (explicit, 227 MiB) is a deliberate install, not an orphan**: it was removed earlier
+  as unused and reinstalled on 2026-12-09 (`2:1.27.5-1`); the user confirmed on 2026-12-30
+  that it stays. Nothing in the package database requires it. The nvim config's Go entries
+  (treesitter parser, `init.lua` formatting block, `autocmds.lua` indent rule) and the
+  `[golang]` starship module therefore activate on `.go` files, as they were kept to do.
+  Don't suggest removing it.
+- **`dotnet-sdk-10.0`, `aspnet-runtime-10.0` and their runtime packages (explicit, about
+  506 MiB) are installed for one tool**: the Power Platform CLI, run as `dotnet pac` for a lab.
+  `~/.nuget` holds its packages (845 MiB). No .NET project of this machine's own exists. The
+  user confirmed on 2026-12-30 that it stays. Don't suggest the packages or `~/.nuget` as unused.
+- **`strace` (explicit, 1.8 MiB) is a kept diagnostic**, not an orphan; `ltrace` was removed
+  2026-12-30. Reasons: `revisit.md`, "pv, entr, strace, ltrace".
+- **`languagetool` and `jre25-openjdk-headless` were removed 2026-12-30** (together 571 MiB).
+  `languagetool` was installed on 2026-11-20 as a static spelling and grammar checker to try on
+  the Langenscheidt OCR run (`~/projects/study-deutch`). On the real data it flagged 22 wrong
+  against 6 correct and missed 9; the proofreading was done with LLM readers instead, and
+  nothing ever referenced the package. The Java runtime had been named on the install line, so
+  it counted as explicit and `pacman -Rns languagetool` left it behind; a second
+  `pacman -Rns jre25-openjdk-headless` removed it with `java-runtime-common` and `libnet`.
+  Java has otherwise only ever been on this machine as a companion to one application (with
+  LibreOffice until 2026-05-28). To bring the checker back: `pacman -S languagetool`, then pick
+  a Java runtime at the prompt.
 - **`aocl-gcc` was removed 2026-10-01** (1.7 GiB; no current use, not a verdict against it).
   While installed it was the BLAS/LAPACK for C++ projects here — it beat OpenBLAS on DTRSM by
   43–213% and tied on large DGEMM (`~/learning/playground/blas_bench/RESULTS_SUMMARY.md`) —
@@ -313,9 +330,9 @@ System-level choices that aren't captured in any config file:
   depended on it. To bring it back: `paru -S aocl-gcc`, then follow the checklist in
   [AOCL](architecture/aocl.md). Without it a CMake `BLA_VENDOR=AOCL_mt` project will not
   configure.
-- **`rust` (303 MiB) is not removable like Go was**: `paru` is written in Rust and depends on
-  `libalpm.so>=14`, so it needs rebuilding whenever pacman bumps that soname. Keeping rust
-  installed avoids re-fetching it each time.
+- **`rust` (303 MiB) is not removable as an unused toolchain**: `paru` is written in Rust and
+  depends on `libalpm.so>=14`, so it needs rebuilding whenever pacman bumps that soname. Keeping
+  rust installed avoids re-fetching it each time.
 - **`shpool` is installed with `cargo install shpool`**, not from the AUR. The resulting
   `~/.cargo/bin/shpool` is intentionally untracked and must be recreated on a rebuild. It
   backs the `keep`/`lg` zsh functions and the Mod+A restore picker; `shpool.socket` is the

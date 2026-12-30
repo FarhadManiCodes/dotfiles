@@ -25,7 +25,7 @@ Off-machine backup remains deferred.
 | 5. Move useful study-library books into papis | Open 2026-09-27 | User picks the books |
 | 7. Router drops wifi every ~8 h | Found 2026-09-29 | Check the router's schedule |
 | 8. Hibernate at critical battery | Requested 2026-12-01 | Verify disk-backed resume, then choose a safe trigger and threshold |
-| 10. Evaluate pv, entr and strace | Open 2026-10-02 | Audit usefulness, overlap and dependency cost |
+| 10. Evaluate pv, entr and strace | **Closed 2026-12-30 to `revisit.md`** | — |
 | 11. Install qalc and VisiData for the study books | qalc installed 2026-10-04 | Install VisiData with `uv tool`, then try both |
 | 12. Python venv for the study-book experiments | Open 2026-10-03 | Pick which venv, then install |
 | 14. Image viewer and Qt icon theme | Viewer chosen 2026-11-14 (phototonic); icon theme open | Set the Qt icon theme |
@@ -293,18 +293,9 @@ the permitted shutdown.
 
 ## 10. Evaluate pv, entr and strace
 
-**Requested 2026-10-02.** Look at `pv` for progress and throughput reporting in data
-pipelines, `entr` for rerunning commands when selected files change, and `strace` for
-diagnosing system calls, failed file access and subprocess behavior.
-
-**Audit scope:** identify concrete uses in the current workflow, compare with existing tools
-and scripts (including `inotify-tools`), and check package size plus any additional
-dependencies. Try representative examples before deciding which tools are worth installing.
-
-**State 2026-10-04:** `pv` is installed for the trial; `entr` and `strace` are not.
-`inotify-tools` is already installed, so it is the baseline for the `entr` comparison.
-
-**Done when:** record an evidence-backed keep-or-skip decision for each tool and the reason.
+**Closed 2026-12-30 to `revisit.md`** ("pv, entr, strace, ltrace"): `strace` kept, `ltrace`
+removed, `entr` skipped, `pv` kept and so far unused. The decisions and their evidence are
+recorded there and are not repeated here.
 
 ## 11. Install qalc and VisiData for the study books
 

@@ -114,6 +114,32 @@ jupyter is handled generally — `.ipynb` opening as raw JSON is expected withou
 fault. `uv pip install jupytext` in the venv, then `:restart`. Confirmed working 2026-09-09;
 the health warning is permanent by design and should not be re-raised as a finding.
 
+## pv, entr, strace, ltrace — DECIDED (2026-12-30)
+
+Closed from `TODO.md` item 10. Each tool was checked against the shell history, the access
+time of its binary, the references in this repo and the package database.
+
+- **`strace` (1.8 MiB) — kept.** Installed 2026-11-18 together with `ltrace` and a `gh skill`
+  of low-level debugging recipes that is no longer on the machine. It has not been run since:
+  the shell history holds only the install and skill lines, and the binary's access time is
+  the 2026-12-25 reinstall. It stays as an occasional diagnostic, like `qpdf`: it shows which
+  files a process opens and which programs it executes, the direct answer to "what did this
+  probe really run?" (`docs/system-notes.md`, "Verifying claims"). `htop` lists it as optional
+  for its strace action. `profile-cpu` answers where CPU time goes; this does not replace it.
+- **`ltrace` — removed 2026-12-30.** Same install, never run, referenced nowhere, optional for
+  nothing. It traces library calls only in dynamically linked programs, so it does nothing for
+  the static `pandoc-bin` and `shellcheck-bin`; for C++, a `gdb` breakpoint on the function
+  gives the same information. To bring it back: `pacman -S ltrace`.
+- **`entr` — skipped.** Not installed, and no install appears in the pacman log, which starts
+  2025-11-20. `inotify-tools` and the event-driven notifiers cover rerun-on-change.
+- **`pv` — kept, unused so far.** Installed 2026-11-03 for the trial and not run since: the
+  binary's access time is the install moment and no script in this repo calls it. It stays
+  installed at 0.4 MiB until a data pipeline needs a progress or throughput report. If none
+  has by the next package audit, remove it then.
+
+**Recheck:** a probe whose system calls need seeing, when `strace` is the tool for it; a
+pipeline where progress reporting is wanted, for `pv`.
+
 
 ## nvim startup audit (2026-10) — measured decisions
 
