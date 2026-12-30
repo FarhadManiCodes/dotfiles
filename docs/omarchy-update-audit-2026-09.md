@@ -289,6 +289,38 @@ The 7 November pull at 17:23 CET fast-forwarded exactly 178 commits including me
 
 Discussion complete. Last reviewed Omarchy commit: `9044b7e8e`.
 
+### 2026-11-16: `9044b7e8e..3b36b9e19` (354 commits)
+
+Three pulls, reviewed together: 19 commits on 9 November (`dace4c1a9`), one later that day (`8e33e7233`), and 334 on 16 November (`3b36b9e19`). Mostly Snapdragon and other ARM hardware enablement, translations, Quickshell panels, and Omarchy's own agents panel, app set and icon sets.
+
+**Adopted:**
+
+- **Wi-Fi signal as a word in `bash/status-menu`** (Wi-Fi bar cut-offs, `9305a184f`). The thresholds are the user's own scale: excellent from -55 dBm, very good from -61, good from -67 (the usual floor for reliable calls), fair from -75, weak from -85, very weak below. Uses the driver's average (`station dump`), not the last frame, and puts the details on their own line so the 360 px notification does not wrap. Merged on branch `status-menu-wifi-signal`.
+
+**Skipped by the user:**
+
+- **Reboot to firmware setup in `bash/powermenu`** (`c0cd26e8e`): logind reports `CanRebootToFirmwareSetup` as yes, and GRUB already has a "UEFI Firmware Settings" entry (`/boot/grub/grub.cfg` lines 164-167).
+- **Touchpad `drag false`** (`29fbc4e2d`): niri accepts it since 25.05; there is no evidence of stray drags. niri cannot ignore the three-finger tap (a middle-click paste), only remap it.
+- **One shared instructions file for every agent** (`25010f4f6`, `5b27f69f5`): the global files have drifted. `~/.claude/CLAUDE.md` carries the no-`Co-Authored-By` rule; `~/.codex/AGENTS.md` (61 lines, begins "Repository Guidelines" describing the `~/.codex` directory itself, then the ctx7 block) and `~/.config/opencode/AGENTS.md` (ctx7 block only) do not. All trailers in the user's repos are Claude's and predate the rule; none came from Codex or OpenCode.
+- **Mic-mute key with no microphone source** (`cf631a70f`): `wpctl get-volume` on a missing node prints "not found" and exits 0, `set-mute` exits 3. `bash/wob-control` `mic-mute` would then show "100 mic" and leave the LED off. Needs the source to be absent, which the built-in microphones make unlikely.
+
+**Second pass.** The message and file list of all 243 non-translation, non-merge commits were read after the first pass, and the diffs of the generic ones. Checked and already fine: `| grep -q` under `pipefail` (`074602097`, `fb2b004b9`; none of the four `| grep -q` pipelines is in a `pipefail` script), a cancelled file picker opening the editor (`25724bb46`; `zsh/functions/fzf.zsh` returns before the editor), and Qt theming (`df3d01ce8`; no Qt platform theme is set here).
+
+**Already safe or not applicable:**
+
+- Update terminal hangup (`9ac08836c`): `sysup`'s sleep inhibitor ends with the pty session, checked by `tests/test_sysup_ctrl_c.py`.
+- Duplicate notification collapse (`255acd9b9`): mako has `group-by=summary`.
+- Stale charge rate (`d7586fb52`): the battery code reads the kernel's `status` and ignores readings under 1 W.
+- Update signing keys without keyservers (`7c479641b`): concerns Omarchy's own keyring step; the keyserver idea stays declined in `revisit.md`.
+- Bitwarden hibernation (`61887f238`): Bitwarden is not installed and the machine has no hibernation (`docs/system-notes.md`).
+- Herdr autostart in its own session (`ee71a457d`): niri does not autostart Herdr.
+- `wf-recorder` frames (`74dff359f`): nothing here uses `wf-recorder`.
+- NVIDIA GTK4 renderer (`fc3fd084a`), Baffin GPU hangs (`08e92a2e4`), ChromeOS EC lid (`5ab2f1222`), startup pointer (`f97d3e7dc`): hardware or Hyprland only.
+- 19-commit part: AMD USB4 `thunderbolt.host_reset=0` and its revert; Herdr Desktop keys (the user runs the terminal Herdr from cargo); Evince to Papers (the user uses sioyek); Hyprland bell setting; weather and update refetch (no such widgets); Zenbook, Arm and Mahua commits, including `8e33e7233` (Snapdragon only).
+- Everything else: translations, merge commits, Snapdragon, Surface, Zenbook, HP, Lenovo, Acer, Samsung and T2 Mac enablement, the agents panel and tailnet models, the app set (Omaview, Files, Plain, Chrome default, Yaru removal, mimeapps, web apps, games), Quickshell panels and OSDs, Omarchy-only command fixes, tests and CI, install-time keyring and locate steps.
+
+Discussion complete. Last reviewed Omarchy commit: `3b36b9e19`.
+
 ### 2026-11-19: `3b36b9e19..b20d7876f` (116 commits)
 
 The local reflog records a fast-forward at 19:53 CET. The review screened all 116 commits, including merges, and discussed the candidates against the Niri and Herdr setup. The 354 commits between the previous logged endpoint (`9044b7e8e`) and this pull's starting point (`3b36b9e19`) are outside this entry.
