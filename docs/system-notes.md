@@ -296,6 +296,22 @@ System-level choices that aren't captured in any config file:
   (treesitter parser, `init.lua` formatting block, `autocmds.lua` indent rule) and the
   `[golang]` starship module therefore activate on `.go` files, as they were kept to do.
   Don't suggest removing it.
+- **`dotnet-sdk-10.0`, `aspnet-runtime-10.0` and their runtime packages (explicit, about
+  506 MiB) are installed for one tool**: the Power Platform CLI, run as `dotnet pac` for a lab.
+  `~/.nuget` holds its packages (845 MiB). No .NET project of this machine's own exists. The
+  user confirmed on 2026-12-30 that it stays. Don't suggest the packages or `~/.nuget` as unused.
+- **`strace` (explicit, 1.8 MiB) is a kept diagnostic**, not an orphan; `ltrace` was removed
+  2026-12-30. Reasons: `revisit.md`, "pv, entr, strace, ltrace".
+- **`languagetool` and `jre25-openjdk-headless` were removed 2026-12-30** (together 571 MiB).
+  `languagetool` was installed on 2026-11-20 as a static spelling and grammar checker to try on
+  the Langenscheidt OCR run (`~/projects/study-deutch`). On the real data it flagged 22 wrong
+  against 6 correct and missed 9; the proofreading was done with LLM readers instead, and
+  nothing ever referenced the package. The Java runtime had been named on the install line, so
+  it counted as explicit and `pacman -Rns languagetool` left it behind; a second
+  `pacman -Rns jre25-openjdk-headless` removed it with `java-runtime-common` and `libnet`.
+  Java has otherwise only ever been on this machine as a companion to one application (with
+  LibreOffice until 2026-05-28). To bring the checker back: `pacman -S languagetool`, then pick
+  a Java runtime at the prompt.
 - **`aocl-gcc` was removed 2026-10-01** (1.7 GiB; no current use, not a verdict against it).
   While installed it was the BLAS/LAPACK for C++ projects here — it beat OpenBLAS on DTRSM by
   43–213% and tied on large DGEMM (`~/learning/playground/blas_bench/RESULTS_SUMMARY.md`) —
